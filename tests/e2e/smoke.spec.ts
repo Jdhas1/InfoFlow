@@ -8,7 +8,7 @@ test("the built app opens and shows its version", async ({ page }) => {
   });
 
   await page.goto("/");
-  await expect(page.getByRole("heading", { name: "MAP INTAKE" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "START A MAP" })).toBeVisible();
   await expect(page.getByTestId("app-version").first()).toHaveText(/^Beta \d+\.\d+\.\d+/);
   expect(errors).toEqual([]);
 });
