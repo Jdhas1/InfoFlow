@@ -1,26 +1,40 @@
 import { useState } from "react";
 import type { AppState } from "../app/useAppState";
-import { fmtWhen, plural } from "../app/format";
 import { CommitInput } from "../components/CommitInput";
 import { Drawer } from "../components/Drawer";
 import { StepListEditor } from "../components/StepListEditor";
-import { summary } from "../model/draft";
-import { byId, ordered, stepIdx } from "../model/map";
+import { fmtWhen, plural } from "../app/format";
+import { byId, ordered, renumber, stepIdx, uid } from "../model/map";
+import { clean } from "../model/text";
 import { NOSTEP } from "../model/types";
+import { CHANNELS } from "../model/vocab";
 import { downloadMap } from "../storage/download";
+import { StepPanel } from "./work/StepPanel";
 
-/**
- * The workspace. Stage 3 provides its header (rename, Edit steps, save status, Save to file) and
- * step list; recording actions arrives in stage 4.
- */
+/** The capture workspace: header, step list, and the actions at the chosen step. */
 export function WorkScreen({ app }: { app: AppState }) {
   const map = app.map!;
   const [drawer, setDrawer] = useState(false);
+  const [newStep, setNewStep] = useState("");
   const steps = ordered(map);
   const noStepCount = map.actions.filter((a) => !a.stepId).length;
-  const active = app.activeStep === NOSTEP || byId(map.steps, app.activeStep) ? app.activeStep : (steps[0]?.id ?? NOSTEP);
+  const active = app.activeStep === NOSTEP ? (noStepCount || !steps.length ? NOSTEP : steps[0]!.id) : byId(map.steps, app.activeStep) ? app.activeStep : (steps[0]?.id ?? NOSTEP);
   const idx = stepIdx(map, active);
-  const here = map.actions.filter((a) => (a.stepId || NOSTEP) === active);
+  const stepLabel = steps[idx]?.name ?? "";
+
+  const addStepAtEnd = () => {
+    const name = clean(newStep);
+    if (!name) return;
+    const id = uid("step");
+    app.change((m) => {
+      m.steps.push({ id, name, order: m.steps.length });
+      renumber(m);
+    });
+    app.setActiveStep(id);
+    setNewStep("");
+  };
+
+  const who = app.session.who;
 
   return (
     <div className="work">
@@ -36,6 +50,24 @@ export function WorkScreen({ app }: { app: AppState }) {
           onCommit={(t) => app.change((m) => { m.title = t; })}
         />
         <span className="header-spacer" />
+        <div className="session">
+          <label className="row-label" htmlFor="session-who">Told by</label>
+          <CommitInput
+            id="session-who"
+            list="dl-who"
+            className={`field session-who${clean(who) ? "" : " is-missing"}`}
+            value={who}
+            placeholder="Who is telling you?"
+            autoComplete="off"
+            data-testid="session-who"
+            onCommit={(t) => app.setSession({ ...app.session, who: t })}
+          />
+          <div className="seg" role="group" aria-label="Session type">
+            {CHANNELS.map((c) => (
+              <button key={c} type="button" aria-pressed={app.session.channel === c} className={app.session.channel === c ? "is-on" : ""} onClick={() => app.setSession({ ...app.session, channel: c })}>{c}</button>
+            ))}
+          </div>
+        </div>
         <button type="button" className="small-btn" onClick={() => setDrawer(true)}>Edit steps</button>
         <span className={`save-status${app.saveError ? " is-error" : ""}`} role="status" data-testid="save-status">
           {app.saveError || (app.savedAt ? `Saved ${fmtWhen(app.savedAt)}` : "Not saved yet")}
@@ -49,17 +81,30 @@ export function WorkScreen({ app }: { app: AppState }) {
           <ul>
             {steps.map((s, i) => {
               const n = map.actions.filter((a) => a.stepId === s.id).length;
+              const checks = map.actions.filter((a) => a.verb === "check" && a.stepId === s.id).length;
               return (
                 <li key={s.id}>
                   <button type="button" className={`step-nav-btn${active === s.id ? " is-active" : ""}`} aria-current={active === s.id ? "step" : undefined} onClick={() => app.setActiveStep(s.id)}>
                     <span className="step-n">{i + 1}</span>
                     <span className="step-nav-name">{s.name}</span>
+                    {checks > 0 && <span className="check-badge" title="Control points at this step">{plural(checks, "check")}</span>}
                     <span className="meta">{n || ""}</span>
                   </button>
                 </li>
               );
             })}
           </ul>
+          <div className="nav-add">
+            <input
+              type="text"
+              className="add-step small"
+              value={newStep}
+              placeholder="+ New step, Enter"
+              aria-label="New step at the end"
+              onChange={(e) => setNewStep(e.target.value)}
+              onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); addStepAtEnd(); } }}
+            />
+          </div>
           {noStepCount > 0 && (
             <button type="button" className={`step-nav-btn no-step${active === NOSTEP ? " is-active" : ""}`} onClick={() => app.setActiveStep(NOSTEP)}>
               <span className="step-nav-name">Actions with no step</span>
@@ -69,24 +114,22 @@ export function WorkScreen({ app }: { app: AppState }) {
         </nav>
 
         <main className="work-main">
-          <div className="kicker">{active === NOSTEP ? "Not a step: actions whose step was removed" : `Step ${idx + 1} of ${steps.length}`}</div>
-          <h1 className="step-title" data-testid="step-title">{active === NOSTEP ? "ACTIONS WITH NO STEP" : (steps[idx]?.name ?? "").toUpperCase()}</h1>
-          {here.length ? (
-            <ol className="action-preview">
-              {here.map((a) => (
-                <li key={a.id}>
-                  <b>{byId(map.performers, a.who)?.name ?? "Someone"}</b> &middot; {summary(map, a)}
-                </li>
-              ))}
-            </ol>
-          ) : (
-            <p className="empty-box">Nothing recorded at this step yet.</p>
-          )}
-          <p className="coming-soon">
-            Recording, editing and checking actions arrive in the next stage. This map has {plural(map.actions.length, "action")} in total.
-          </p>
+          <div className="step-head">
+            <div className="step-head-text">
+              <div className="kicker">{active === NOSTEP ? "Not a step: actions whose step was removed" : `Step ${idx + 1} of ${steps.length}`}</div>
+              <h1 className="step-title" data-testid="step-title">{active === NOSTEP ? "ACTIONS WITH NO STEP" : stepLabel.toUpperCase()}</h1>
+            </div>
+            <button type="button" className="arrow-btn" disabled={idx <= 0} onClick={() => app.setActiveStep(steps[idx - 1]!.id)} aria-label="Previous step">&larr;</button>
+            <button type="button" className="arrow-btn" disabled={idx < 0 || idx >= steps.length - 1} onClick={() => app.setActiveStep(steps[idx + 1]!.id)} aria-label="Next step">&rarr;</button>
+          </div>
+          <StepPanel key={active} app={app} stepId={active} stepLabel={stepLabel} />
         </main>
       </div>
+
+      <datalist id="dl-who">{map.performers.map((p) => <option key={p.id} value={p.name} />)}</datalist>
+      <datalist id="dl-info">{map.information.map((i) => <option key={i.id} value={i.name} />)}</datalist>
+      <datalist id="dl-cont">{map.containers.map((c) => <option key={c.id} value={c.name} />)}</datalist>
+      <datalist id="dl-steps">{steps.map((s) => <option key={s.id} value={s.name} />)}</datalist>
 
       {drawer && (
         <Drawer title="EDIT STEPS" onClose={() => setDrawer(false)}>

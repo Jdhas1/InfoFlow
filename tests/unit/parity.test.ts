@@ -107,3 +107,18 @@ describe("Atlas conversion of the sample map", () => {
     expect(theirIds).not.toContain("verbal");
   });
 });
+
+describe("action cards read the same as the prototype", () => {
+  it("every action in the sample, plus actions with missing parts", async () => {
+    const { cardParts } = await import("../../src/model/card");
+    const m = sampleMap();
+    // Add some incomplete actions so the red "missing" markers are compared too.
+    const blank = { stepId: null, who: null, method: null, items: [], objects: [], from: [], to: [], toWho: null, fromWho: null, onFail: null, confirmed: false, toldBy: null, channel: null, at: "" };
+    m.actions.push({ ...blank, id: "x1", verb: "copy" }, { ...blank, id: "x2", verb: "check" }, { ...blank, id: "x3", verb: "receive" }, { ...blank, id: "x4", verb: "print" }, { ...blank, id: "x5", verb: "send" });
+    const c = proto.component(m);
+    for (const a of m.actions) {
+      const theirs = c.cardParts(m, a).map((p: { text: string }) => p.text);
+      expect(cardParts(m, a).map((p) => p.text), a.id).toEqual(theirs);
+    }
+  });
+});
