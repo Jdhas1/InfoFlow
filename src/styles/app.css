@@ -683,7 +683,7 @@ button {
   background: var(--rust-tint);
 }
 .session-who {
-  width: 190px;
+  width: 170px;
 }
 .seg {
   display: inline-flex;
@@ -1922,4 +1922,76 @@ input::-webkit-calendar-picker-indicator {
 .atlas-text ol {
   margin: 2px 0 6px;
   padding-left: 22px;
+}
+
+/* ---------- contrast ----------
+   The design system's mid blue (#5980a6) is about 3.9:1 against the page, below the 4.5:1 that
+   small text needs. Text-bearing uses take the next darker step of the same ramp. */
+.btn-primary {
+  background: var(--color-accent-700);
+}
+.btn-primary:hover {
+  background: var(--color-accent-800);
+}
+.btn-ghost,
+.card-kicker {
+  color: var(--color-accent-700);
+}
+
+/* ---------- keeping work safe ---------- */
+.save-status {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.25;
+  white-space: nowrap;
+}
+.file-state {
+  color: var(--rust-ink);
+}
+.small-btn.has-changes {
+  position: relative;
+}
+.small-btn.has-changes::after {
+  content: "";
+  position: absolute;
+  top: -4px;
+  right: -4px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--rust);
+}
+.banner {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 18px;
+  font-size: 14px;
+  border-bottom: 1px solid var(--line);
+  flex-wrap: wrap;
+}
+.banner > span {
+  flex: 1;
+  min-width: 260px;
+}
+.banner-warning {
+  background: var(--rust-tint);
+  color: var(--rust-ink);
+}
+.banner-info {
+  background: var(--color-accent-100);
+  color: var(--color-accent-800);
+}
+.crash {
+  max-width: 640px;
+  margin: 64px auto;
+  padding: 0 24px;
+}
+.crash h1 {
+  font-size: 36px;
+}
+.crash-actions {
+  display: flex;
+  gap: 10px;
+  margin: 16px 0;
 }

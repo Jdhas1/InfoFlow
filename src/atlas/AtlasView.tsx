@@ -66,10 +66,10 @@ export function AtlasView({ data, embedded = false }: { data: AtlasData; embedde
             {model.containers.length} containers &middot; {model.infos.length} information items &middot; {model.flows.length} transfers
           </div>
         </div>
-        <div className="seg" role="group" aria-label="Atlas view">
+        {!empty && <div className="seg" role="group" aria-label="Atlas view">
           <button type="button" aria-pressed={view === "picture"} className={view === "picture" ? "is-on" : ""} onClick={() => setView("picture")}>Picture</button>
           <button type="button" aria-pressed={view === "list"} className={view === "list" ? "is-on" : ""} onClick={() => setView("list")}>Text list</button>
-        </div>
+        </div>}
         {view === "picture" && !empty && (
           <>
             <div className="atlas-show">
@@ -240,7 +240,7 @@ export function AtlasTextList({ model }: { model: AtlasModel }) {
   const byStep = model.steps.map((label, i) => ({ label, i, list: model.containers.filter((c) => c.step === i) }));
   const top = model.topRisk(6).filter((c) => c.r01 > 0);
   return (
-    <div className="atlas-text" data-testid="atlas-text">
+    <div className="atlas-text" data-testid="atlas-text" tabIndex={0} role="region" aria-label="The map as text">
       <section>
         <h2 className="atlas-text-h">Most at risk</h2>
         {top.length ? (

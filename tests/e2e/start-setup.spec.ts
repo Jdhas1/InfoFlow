@@ -14,7 +14,7 @@ test("create a map, reload, save to file, and import it back", async ({ page }) 
   await page.getByTestId("start-capturing").click();
 
   await expect(page.getByTestId("step-title")).toHaveText("QUOTE");
-  await expect(page.getByTestId("save-status")).toContainText("Saved Today");
+  await expect(page.getByTestId("save-status")).toContainText(/Saved \d/);
 
   // Still there after closing and reopening the page.
   await page.reload();
