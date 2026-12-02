@@ -26,7 +26,7 @@ describe("start screen", () => {
   it("shows the version, the feedback placeholder and the four ways to start", () => {
     setup();
     expect(screen.getAllByTestId("app-version")[0]).toHaveTextContent(/^Beta \d+\.\d+\.\d+/);
-    expect(screen.getByTestId("feedback-placeholder")).toHaveTextContent(/placeholder/i);
+    expect(screen.getByTestId("feedback-placeholder")).toHaveTextContent(/coming soon/i);
     expect(screen.getByRole("heading", { name: "START A MAP" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Job shop: quote to cash/ })).toBeInTheDocument();
     expect(screen.getByText("No saved maps yet.")).toBeInTheDocument();
@@ -147,5 +147,16 @@ describe("saved maps", () => {
     fireEvent.change(title, { target: { value: "My copy of Dave's" } });
     fireEvent.keyDown(title, { key: "Enter" });
     expect(savedMaps(storage).map((e) => e.map.title)).toEqual(["My copy of Dave's"]);
+  });
+});
+
+describe("feedback link", () => {
+  it("opens the form in a new tab once the address is set", async () => {
+    const { FeedbackLink } = await import("../../src/app/Feedback");
+    render(<FeedbackLink url="https://forms.example/beta" />);
+    const a = screen.getByTestId("feedback-link");
+    expect(a).toHaveAttribute("href", "https://forms.example/beta");
+    expect(a).toHaveAttribute("target", "_blank");
+    expect(a).toHaveAttribute("rel", "noopener noreferrer");
   });
 });

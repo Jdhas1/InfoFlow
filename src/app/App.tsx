@@ -7,6 +7,7 @@ import { WorkScreen } from "../screens/WorkScreen";
 import { BrowserStore } from "../storage/library";
 import { useAppState } from "./useAppState";
 import { VersionBadge } from "./VersionBadge";
+import { FeedbackLink } from "./Feedback";
 
 /** Map Intake. `store` can be swapped in tests to fake a full or blocked browser. */
 export function App({ store }: { store?: BrowserStore }) {
@@ -27,9 +28,8 @@ export function App({ store }: { store?: BrowserStore }) {
       </div>
       <footer className="footer">
         <VersionBadge />
-        <span className="feedback-placeholder" data-testid="feedback-placeholder">
-          Send feedback: <em>placeholder, the form link arrives before beta delivery</em>
-        </span>
+        <FeedbackLink />
+        <span className="footer-note">Your maps stay in this browser and in files you save. Nothing is sent anywhere.</span>
       </footer>
     </div>
   );
