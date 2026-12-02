@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { AppState } from "../app/useAppState";
 import { CommitInput } from "../components/CommitInput";
 import { Drawer } from "../components/Drawer";
@@ -12,6 +12,9 @@ import type { GapTarget } from "../model/gaps";
 import { SidePanel, type Tab } from "./work/SidePanel";
 import { downloadMap } from "../storage/download";
 import { StepPanel } from "./work/StepPanel";
+import { AtlasView } from "../atlas/AtlasView";
+import { atlasData } from "../atlas/convert";
+import { openAtlasTab } from "../atlas/handoff";
 
 /** The capture workspace: header, step list, and the actions at the chosen step. */
 export function WorkScreen({ app }: { app: AppState }) {
@@ -20,6 +23,7 @@ export function WorkScreen({ app }: { app: AppState }) {
   const [newStep, setNewStep] = useState("");
   const [tab, setTab] = useState<Tab>("gaps");
   const [flash, setFlash] = useState<string | null>(null);
+  const [view, setView] = useState<"capture" | "map">("capture");
   const [renamed, setRenamed] = useState<{ from: string; to: string } | null>(null);
   const flashTimer = useRef<number | undefined>(undefined);
   useEffect(() => () => window.clearTimeout(flashTimer.current), []);
@@ -42,6 +46,8 @@ export function WorkScreen({ app }: { app: AppState }) {
   };
 
   const who = app.session.who;
+  // Only built while the map is shown; capture never pays for it.
+  const atlas = useMemo(() => (view === "map" ? atlasData(map) : null), [view, map]);
 
   /** Jump to what a gap is about, and highlight it for a moment. */
   const go = (t: GapTarget) => {
@@ -71,6 +77,13 @@ export function WorkScreen({ app }: { app: AppState }) {
           data-testid="work-title"
           onCommit={(t) => app.change((m) => { m.title = t; })}
         />
+        <div className="view-switch" role="group" aria-label="View">
+          {(["capture", "map"] as const).map((v) => (
+            <button key={v} type="button" aria-pressed={view === v} className={view === v ? "is-on" : ""} onClick={() => setView(v)} data-testid={`view-${v}`}>
+              {v === "capture" ? "Capture" : "Map"}
+            </button>
+          ))}
+        </div>
         <span className="header-spacer" />
         <div className="session">
           <label className="row-label" htmlFor="session-who">Told by</label>
@@ -97,6 +110,15 @@ export function WorkScreen({ app }: { app: AppState }) {
         <button type="button" className="small-btn accent" onClick={() => downloadMap(map)} data-testid="save-to-file">Save to file</button>
       </header>
 
+      {atlas ? (
+        <div className="map-view">
+          <div className="map-bar">
+            <span>The Atlas, drawn from the actions recorded so far. Each container sits at the first step that touches it. Read-only actions don&rsquo;t draw a line yet.</span>
+            <button type="button" className="small-btn accent" onClick={() => openAtlasTab(atlas)} data-testid="open-atlas-tab">Open in a new tab &#8599;</button>
+          </div>
+          <AtlasView data={atlas} embedded />
+        </div>
+      ) : (
       <div className="work-body">
         <nav className="step-nav" aria-label="Steps">
           <div className="kicker nav-kicker">Steps</div>
@@ -149,6 +171,7 @@ export function WorkScreen({ app }: { app: AppState }) {
 
         <SidePanel app={app} tab={tab} setTab={setTab} flash={flash} go={go} onRenamePerformer={onRenamePerformer} />
       </div>
+      )}
 
       <datalist id="dl-who">{map.performers.map((p) => <option key={p.id} value={p.name} />)}</datalist>
       <datalist id="dl-info">{map.information.map((i) => <option key={i.id} value={i.name} />)}</datalist>

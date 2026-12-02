@@ -10,12 +10,14 @@ import "@fontsource/barlow-condensed/700.css";
 import "./styles/industry.css";
 import "./styles/app.css";
 import { App } from "./app/App";
+import { AtlasPage } from "./atlas/AtlasPage";
+import { ATLAS_HASH } from "./atlas/handoff";
 
 const root = document.getElementById("root");
 if (!root) throw new Error("The page is missing its #root element.");
 
 createRoot(root).render(
   <StrictMode>
-    <App />
+    {location.hash === ATLAS_HASH ? <AtlasPage /> : <App />}
   </StrictMode>,
 );
