@@ -1,3 +1,4 @@
+import { useEffect, useRef } from "react";
 import { cardParts, toldLine } from "../../model/card";
 import type { Action, IfmMap } from "../../model/types";
 
@@ -8,6 +9,7 @@ interface Props {
   isFirst: boolean;
   isLast: boolean;
   editing: boolean;
+  flash?: boolean;
   onMove: (dir: -1 | 1) => void;
   onToggleConfirmed: () => void;
   onEdit: () => void;
@@ -15,11 +17,15 @@ interface Props {
 }
 
 /** One recorded action, read as a sentence, with its tools. */
-export function ActionCard({ map, action: a, n, isFirst, isLast, editing, onMove, onToggleConfirmed, onEdit, onDelete }: Props) {
+export function ActionCard({ map, action: a, n, isFirst, isLast, editing, flash, onMove, onToggleConfirmed, onEdit, onDelete }: Props) {
   const parts = cardParts(map, a);
+  const ref = useRef<HTMLLIElement>(null);
+  useEffect(() => {
+    if (flash) ref.current?.scrollIntoView?.({ block: "nearest" });
+  }, [flash]);
   const sentence = parts.map((p) => p.text).join(" ");
   return (
-    <li className={`action-card${editing ? " is-editing" : ""}${a.confirmed ? "" : " is-unconfirmed"}`} data-testid="action-card">
+    <li ref={ref} className={`action-card${editing ? " is-editing" : ""}${flash ? " is-flash" : ""}${a.confirmed ? "" : " is-unconfirmed"}`} data-testid="action-card">
       <span className="action-n">{n}</span>
       <div className="action-body">
         <div className="action-parts">
