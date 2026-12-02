@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { AppState } from "../app/useAppState";
 import { CommitInput } from "../components/CommitInput";
 import { Drawer } from "../components/Drawer";
@@ -7,7 +7,9 @@ import { fmtWhen, plural } from "../app/format";
 import { byId, ordered, renumber, stepIdx, uid } from "../model/map";
 import { clean } from "../model/text";
 import { NOSTEP } from "../model/types";
-import { CHANNELS } from "../model/vocab";
+import { CHANNELS, MEDIA } from "../model/vocab";
+import type { GapTarget } from "../model/gaps";
+import { SidePanel, type Tab } from "./work/SidePanel";
 import { downloadMap } from "../storage/download";
 import { StepPanel } from "./work/StepPanel";
 
@@ -16,6 +18,11 @@ export function WorkScreen({ app }: { app: AppState }) {
   const map = app.map!;
   const [drawer, setDrawer] = useState(false);
   const [newStep, setNewStep] = useState("");
+  const [tab, setTab] = useState<Tab>("gaps");
+  const [flash, setFlash] = useState<string | null>(null);
+  const [renamed, setRenamed] = useState<{ from: string; to: string } | null>(null);
+  const flashTimer = useRef<number | undefined>(undefined);
+  useEffect(() => () => window.clearTimeout(flashTimer.current), []);
   const steps = ordered(map);
   const noStepCount = map.actions.filter((a) => !a.stepId).length;
   const active = app.activeStep === NOSTEP ? (noStepCount || !steps.length ? NOSTEP : steps[0]!.id) : byId(map.steps, app.activeStep) ? app.activeStep : (steps[0]?.id ?? NOSTEP);
@@ -35,6 +42,21 @@ export function WorkScreen({ app }: { app: AppState }) {
   };
 
   const who = app.session.who;
+
+  /** Jump to what a gap is about, and highlight it for a moment. */
+  const go = (t: GapTarget) => {
+    if (t.type === "none") return;
+    if (t.type === "action") app.setActiveStep(t.stepId);
+    else setTab("containers");
+    const id = t.type === "action" ? t.actionId : t.containerId;
+    setFlash(id);
+    window.clearTimeout(flashTimer.current);
+    flashTimer.current = window.setTimeout(() => setFlash(null), 2600);
+  };
+  const onRenamePerformer = (from: string, to: string) => {
+    if (who && who.trim().toLowerCase() === from.trim().toLowerCase()) app.setSession({ ...app.session, who: to });
+    setRenamed({ from, to });
+  };
 
   return (
     <div className="work">
@@ -122,13 +144,16 @@ export function WorkScreen({ app }: { app: AppState }) {
             <button type="button" className="arrow-btn" disabled={idx <= 0} onClick={() => app.setActiveStep(steps[idx - 1]!.id)} aria-label="Previous step">&larr;</button>
             <button type="button" className="arrow-btn" disabled={idx < 0 || idx >= steps.length - 1} onClick={() => app.setActiveStep(steps[idx + 1]!.id)} aria-label="Next step">&rarr;</button>
           </div>
-          <StepPanel key={active} app={app} stepId={active} stepLabel={stepLabel} />
+          <StepPanel key={active} app={app} stepId={active} stepLabel={stepLabel} flash={flash} renamed={renamed} onEditWho={() => setTab("who")} />
         </main>
+
+        <SidePanel app={app} tab={tab} setTab={setTab} flash={flash} go={go} onRenamePerformer={onRenamePerformer} />
       </div>
 
       <datalist id="dl-who">{map.performers.map((p) => <option key={p.id} value={p.name} />)}</datalist>
       <datalist id="dl-info">{map.information.map((i) => <option key={i.id} value={i.name} />)}</datalist>
       <datalist id="dl-cont">{map.containers.map((c) => <option key={c.id} value={c.name} />)}</datalist>
+      <datalist id="dl-media">{MEDIA.map((x) => <option key={x} value={x} />)}</datalist>
       <datalist id="dl-steps">{steps.map((s) => <option key={s.id} value={s.name} />)}</datalist>
 
       {drawer && (

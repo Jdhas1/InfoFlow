@@ -7,12 +7,19 @@ import {
   parseLine, pickVerb, removeFromSlot, slotDefs, withPending, type Draft, type SlotKey,
 } from "../../model/draft";
 import { byId, byName, deleteAction, moveAction } from "../../model/map";
-import { clean } from "../../model/text";
+import { ci, clean } from "../../model/text";
+import { draftContainers } from "../../model/panel";
+import { ContentsCard, itemNames } from "./ContentsCard";
 import { NOSTEP, type Action, type MethodKey } from "../../model/types";
 import { CHANNELS, KINDS, METHODS, VB, VERBS } from "../../model/vocab";
 
 interface Props {
   app: AppState;
+  /** An action to highlight (from the Gaps tab). */
+  flash: string | null;
+  /** The last rename in the Who tab, so names in the half-written action follow it. */
+  renamed: { from: string; to: string } | null;
+  onEditWho: () => void;
   /** The step being captured, or NOSTEP. */
   stepId: string;
   stepLabel: string;
@@ -27,7 +34,7 @@ interface Flash {
  * The actions recorded at one step, and the panel for recording a new one.
  * It is re-created when the step changes, so a half-written action is not carried to another step.
  */
-export function StepPanel({ app, stepId, stepLabel }: Props) {
+export function StepPanel({ app, stepId, stepLabel, flash: highlight, renamed, onEditWho }: Props) {
   const map = app.map!;
   const [draft, setDraftState] = useState<Draft>(() => emptyDraft());
   const [line, setLine] = useState("");
@@ -39,6 +46,16 @@ export function StepPanel({ app, stepId, stepLabel }: Props) {
   const composerRef = useRef<HTMLElement>(null);
   const flashTimer = useRef<number | undefined>(undefined);
   useEffect(() => () => window.clearTimeout(flashTimer.current), []);
+
+  useEffect(() => {
+    if (!renamed) return;
+    setDraftState((d) => {
+      const fix = (n: string) => (ci(n) === ci(renamed.from) ? renamed.to : n);
+      const nd = { ...d, who: fix(d.who), toWho: fix(d.toWho), fromWho: fix(d.fromWho) };
+      setLine(lineOf(nd));
+      return nd;
+    });
+  }, [renamed]);
 
   const here = map.actions.filter((a) => (a.stepId || NOSTEP) === stepId);
   const vb = draft.verb ? VB[draft.verb] : null;
@@ -124,6 +141,7 @@ export function StepPanel({ app, stepId, stepLabel }: Props) {
   const sourceText = ownSource ? (draft.toldBy ?? "") : app.session.who;
   const channel = draft.channel || app.session.channel;
   const used = methodsUsed(draft);
+  const containersHere = draftContainers([...draft.objects, ...draft.from, ...draft.to]);
   const issue = draftIssues(draft);
   const title = `${editingId ? "Edit action at" : "Record an action at"} ${stepId === NOSTEP ? "no step" : stepLabel}`;
 
@@ -141,6 +159,7 @@ export function StepPanel({ app, stepId, stepLabel }: Props) {
                 isFirst={i === 0}
                 isLast={i === here.length - 1}
                 editing={editingId === a.id}
+                flash={highlight === a.id}
                 onMove={(dir) => app.change((m) => moveAction(m, a.id, dir))}
                 onToggleConfirmed={() => app.change((m) => { const x = byId(m.actions, a.id); if (x) x.confirmed = !x.confirmed; })}
                 onEdit={() => startEdit(a)}
@@ -167,6 +186,7 @@ export function StepPanel({ app, stepId, stepLabel }: Props) {
           <label className="row-label" htmlFor="draft-who">Who</label>
           <div className="row-flex">
             <input id="draft-who" type="text" list="dl-who" className="field who-input" value={draft.who} placeholder="Role, outside party or software" autoComplete="off" onChange={(e) => onWho(e.target.value)} data-testid="draft-who" />
+            <button type="button" className="small-btn" title="Rename or retype a role, outside party or software" onClick={onEditWho}>Edit</button>
             <div className="seg" role="group" aria-label="Kind of performer">
               {KINDS.map(([k, label]) => (
                 <button
@@ -250,6 +270,16 @@ export function StepPanel({ app, stepId, stepLabel }: Props) {
             </>
           )}
         </div>
+
+        {containersHere.length > 0 && (
+          <div className="contents" role="group" aria-label="What's on it">
+            <div className="contents-head">
+              <span className="row-label">What&rsquo;s on it</span>
+              <span className="meta">Saved to the container itself. Everything listed travels with it when it&rsquo;s received, sent, filed or printed.</span>
+            </div>
+            {containersHere.map((n) => <ContentsCard key={n.toLowerCase()} app={app} name={n} draftItems={itemNames(draft.items)} />)}
+          </div>
+        )}
 
         <div className="source-row">
           <label className={`row-label${clean(sourceText) ? "" : " is-missing"}`} htmlFor="draft-source">Source</label>
