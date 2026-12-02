@@ -62,7 +62,7 @@ describe("blank map to workspace", () => {
     expect(screen.getByTestId("step-title")).toHaveTextContent("ORDER ENTRY");
     const nav = screen.getByRole("navigation", { name: "Steps" });
     expect(within(nav).getAllByRole("button").map((b) => b.textContent)).toEqual(["1Order entry", "2Quote", "3Invoice"]);
-    expect(screen.getByTestId("save-status")).toHaveTextContent(/^Saved Today/);
+    expect(screen.getByTestId("save-status")).toHaveTextContent(/^Saved \d/);
     expect(savedMaps(storage).map((e) => e.map.title)).toEqual(["Order intake"]);
   });
 
@@ -80,7 +80,8 @@ describe("blank map to workspace", () => {
     setup(s);
     fireEvent.click(screen.getByRole("button", { name: /Job shop/ }));
     fireEvent.click(screen.getByTestId("start-capturing"));
-    expect(screen.getByTestId("save-status")).toHaveTextContent(/full.*Save to file/);
+    expect(screen.getByTestId("save-status")).toHaveTextContent("Not saved here");
+    expect(screen.getByTestId("banner-save-error")).toHaveTextContent(/full.*Save to file/);
   });
 });
 

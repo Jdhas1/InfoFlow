@@ -1,4 +1,5 @@
-import { useMemo } from "react";
+import { useMemo, useRef } from "react";
+import { ErrorBoundary } from "./ErrorBoundary";
 import { NoticeBar } from "../components/Notice";
 import { SetupScreen } from "../screens/SetupScreen";
 import { StartScreen } from "../screens/StartScreen";
@@ -11,14 +12,18 @@ import { VersionBadge } from "./VersionBadge";
 export function App({ store }: { store?: BrowserStore }) {
   const s = useMemo(() => store ?? new BrowserStore(), [store]);
   const app = useAppState(s);
+  const mapRef = useRef(app.map);
+  mapRef.current = app.map;
 
   return (
     <div className="app">
       {app.notice && <NoticeBar notice={app.notice} onClose={() => app.setNotice(null)} />}
       <div className="app-body">
-        {app.screen === "start" && <StartScreen app={app} />}
-        {app.screen === "setup" && app.map && <SetupScreen app={app} />}
-        {app.screen === "work" && app.map && <WorkScreen app={app} />}
+        <ErrorBoundary getMap={() => mapRef.current}>
+          {app.screen === "start" && <StartScreen app={app} />}
+          {app.screen === "setup" && app.map && <SetupScreen app={app} />}
+          {app.screen === "work" && app.map && <WorkScreen app={app} />}
+        </ErrorBoundary>
       </div>
       <footer className="footer">
         <VersionBadge />

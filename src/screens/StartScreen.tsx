@@ -3,7 +3,6 @@ import type { AppState } from "../app/useAppState";
 import { fmtWhen, plural } from "../app/format";
 import { Dialog } from "../components/Dialog";
 import { TEMPLATES } from "../model/vocab";
-import { downloadMap } from "../storage/download";
 
 /** The first screen: start blank, from a template, from a file, or open a saved map or the sample. */
 export function StartScreen({ app }: { app: AppState }) {
@@ -102,9 +101,10 @@ export function StartScreen({ app }: { app: AppState }) {
                       {plural(e.map.steps.length, "step")} &middot; {plural(e.map.actions.length, "action")}
                     </span>
                     <span className="meta saved-when">Saved {fmtWhen(e.savedAt)}</span>
+                    {e.fileSavedAt !== e.map.modifiedAt && <span className="meta file-state">Not in a file yet</span>}
                   </button>
                   <div className="saved-tools">
-                    <button type="button" className="small-btn" onClick={() => downloadMap(e.map)} aria-label={`Save ${title} to a file`}>
+                    <button type="button" className="small-btn" onClick={() => app.saveEntryToFile(e)} aria-label={`Save ${title} to a file`}>
                       Save to file
                     </button>
                     <button

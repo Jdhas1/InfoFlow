@@ -10,11 +10,44 @@ import { NOSTEP } from "../model/types";
 import { CHANNELS, MEDIA } from "../model/vocab";
 import type { GapTarget } from "../model/gaps";
 import { SidePanel, type Tab } from "./work/SidePanel";
-import { downloadMap } from "../storage/download";
 import { StepPanel } from "./work/StepPanel";
 import { AtlasView } from "../atlas/AtlasView";
 import { atlasData } from "../atlas/convert";
 import { openAtlasTab } from "../atlas/handoff";
+
+/** Warnings and reminders about keeping the work safe, under the header. */
+function SaveBanners({ app }: { app: AppState }) {
+  const c = app.conflict;
+  return (
+    <>
+      {app.saveError && (
+        <div className="banner banner-warning" role="alert" data-testid="banner-save-error">
+          <span>{app.saveError}</span>
+          <button type="button" className="small-btn accent" onClick={app.saveToFile}>Save to file</button>
+        </div>
+      )}
+      {c && (
+        <div className="banner banner-warning" role="alert" data-testid="banner-conflict">
+          <span>This map was changed in another tab or window ({fmtWhen(c.savedAt)}). Pick which version to keep, or the next change here will overwrite the other one.</span>
+          <button type="button" className="small-btn accent" onClick={() => app.resolveConflict("theirs")}>Use that version</button>
+          <button type="button" className="small-btn" onClick={() => app.resolveConflict("mine")}>Keep this one</button>
+        </div>
+      )}
+      {app.nearlyFull && !app.saveError && (
+        <div className="banner banner-warning" role="alert" data-testid="banner-nearly-full">
+          <span>This browser&rsquo;s storage for InfoFlow is nearly full. Save your maps to files, then delete the ones you no longer need from the Maps list.</span>
+        </div>
+      )}
+      {app.remindToSave && !app.saveError && (
+        <div className="banner banner-info" role="status" data-testid="banner-reminder">
+          <span>You have changes that aren&rsquo;t in a file yet. A saved file is the safest copy of your work.</span>
+          <button type="button" className="small-btn accent" onClick={app.saveToFile}>Save to file</button>
+          <button type="button" className="small-btn" onClick={app.snoozeReminder}>Remind me later</button>
+        </div>
+      )}
+    </>
+  );
+}
 
 /** The capture workspace: header, step list, and the actions at the chosen step. */
 export function WorkScreen({ app }: { app: AppState }) {
@@ -105,10 +138,13 @@ export function WorkScreen({ app }: { app: AppState }) {
         </div>
         <button type="button" className="small-btn" onClick={() => setDrawer(true)}>Edit steps</button>
         <span className={`save-status${app.saveError ? " is-error" : ""}`} role="status" data-testid="save-status">
-          {app.saveError || (app.savedAt ? `Saved ${fmtWhen(app.savedAt)}` : "Not saved yet")}
+          <span>{app.saveError ? "Not saved here" : app.savedAt ? `Saved ${fmtWhen(app.savedAt).replace(/^Today /, "")}` : "Not saved yet"}</span>
+          {app.unsavedToFile && <span className="file-state" data-testid="file-state">Not in a file yet</span>}
         </span>
-        <button type="button" className="small-btn accent" onClick={() => downloadMap(map)} data-testid="save-to-file">Save to file</button>
+        <button type="button" className={`small-btn accent${app.unsavedToFile ? " has-changes" : ""}`} onClick={app.saveToFile} data-testid="save-to-file">Save to file</button>
       </header>
+
+      <SaveBanners app={app} />
 
       {atlas ? (
         <div className="map-view">

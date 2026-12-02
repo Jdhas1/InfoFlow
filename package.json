@@ -1,7 +1,7 @@
 {
   "name": "infoflow",
   "private": true,
-  "version": "0.6.0",
+  "version": "0.7.0",
   "description": "InfoFlow: Map Intake and Atlas, a browser tool for mapping how information moves through a business process.",
   "type": "module",
   "scripts": {
@@ -25,6 +25,7 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@axe-core/playwright": "^4.10.2",
     "@playwright/test": "^1.63.0",
     "@testing-library/jest-dom": "^8.0.0",
     "@testing-library/react": "^16.3.3",

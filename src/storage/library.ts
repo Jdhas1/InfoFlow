@@ -18,11 +18,19 @@ export const CURRENT_KEY = "ifm-intake-v3";
 export const LEGACY_KEY = "ifm-intake-v2";
 const PROBE_KEY = "ifm-probe";
 
+/**
+ * Browsers give a site roughly 5 MB of this storage, counted in UTF-16 (two bytes a character).
+ * Warn well before that: about 4 MB used.
+ */
+export const NEARLY_FULL_CHARS = 2_000_000;
+
 export interface LibraryEntry {
   map: IfmMap;
   session: Session | null;
   /** Milliseconds since 1970, when it was last saved here. */
   savedAt: number;
+  /** The map's `modifiedAt` when it was last saved to a file; missing if never. Lives only in the browser. */
+  fileSavedAt?: string;
 }
 
 export type Library = Record<string, LibraryEntry>;
@@ -139,6 +147,7 @@ export class BrowserStore {
       }
       r.map.mapId = key;
       library[key] = { map: r.map, session: e?.session ?? null, savedAt: typeof e?.savedAt === "number" ? e.savedAt : Date.parse(r.map.modifiedAt) || 0 };
+      if (typeof e?.fileSavedAt === "string") library[key]!.fileSavedAt = e.fileSavedAt;
     }
     if (skipped) problems.push(`${skipped} saved map${skipped === 1 ? "" : "s"} on this computer couldn't be read and ${skipped === 1 ? "is" : "are"} hidden. ${skipped === 1 ? "It was" : "They were"} left in place, not deleted.`);
 
@@ -171,12 +180,45 @@ export class BrowserStore {
   save(map: IfmMap, session: Session | null): SaveResult {
     const raw = this.rawLibrary([]);
     const savedAt = this.now();
-    raw[map.mapId] = { map, session, savedAt } satisfies LibraryEntry;
+    const prev = raw[map.mapId] as Partial<LibraryEntry> | undefined;
+    const entry: LibraryEntry = { map, session, savedAt };
+    if (typeof prev?.fileSavedAt === "string") entry.fileSavedAt = prev.fileSavedAt;
+    raw[map.mapId] = entry;
     const r = this.set(LIB_KEY, JSON.stringify(raw));
     if (!r.ok) return r;
     // The "current map" copy is a convenience; failing it is not worth a warning on its own.
     this.set(CURRENT_KEY, JSON.stringify({ map, session }));
     return { ok: true, savedAt };
+  }
+
+  /** Remember that this version of a map (its `modifiedAt`) is now in a file. */
+  markFileSaved(mapId: string, modifiedAt: string): SaveResult {
+    const raw = this.rawLibrary([]);
+    const e = raw[mapId] as Partial<LibraryEntry> | undefined;
+    if (!e || typeof e !== "object") return { ok: true, savedAt: this.now() };
+    raw[mapId] = { ...e, fileSavedAt: modifiedAt };
+    return this.set(LIB_KEY, JSON.stringify(raw));
+  }
+
+  /** Characters InfoFlow has stored (all its "ifm-" keys), to warn before the browser's limit is reached. */
+  usage(): number {
+    const st = this.storage;
+    if (!st) return 0;
+    let n = 0;
+    try {
+      for (let i = 0; i < st.length; i++) {
+        const k = st.key(i);
+        if (k?.startsWith("ifm-")) n += k.length + (st.getItem(k)?.length ?? 0);
+      }
+    } catch {
+      return 0;
+    }
+    return n;
+  }
+
+  /** The saved copy of one map, read fresh (another tab may have changed it). */
+  entry(mapId: string): LibraryEntry | null {
+    return this.load().library[mapId] ?? null;
   }
 
   remove(mapId: string): SaveResult {
