@@ -250,3 +250,105 @@ export function summary(m: IfmMap, a: Action): string {
 
 /** Re-exported so callers can tell whether a verb writes into its "to" containers. */
 export const writes = (verb: VerbKey): boolean => WRITES.has(verb);
+
+/* ---------- composer helpers (the panel used to record an action) ---------- */
+
+export type SlotKey = "items" | "objects" | "from" | "to";
+
+export interface SlotDef {
+  key: SlotKey;
+  label: string;
+  /** Which name list to suggest from. */
+  list: "info" | "cont";
+  placeholder: string;
+  required: boolean;
+}
+
+/** The boxes the composer shows for a verb, in order. Ported from the prototype's slotDefs. */
+export function slotDefs(verb: VerbKey | null): SlotDef[] {
+  if (!verb) return [];
+  const v = VB[verb];
+  const out: SlotDef[] = [
+    v.group === "container"
+      ? { key: "objects", label: "Which", list: "cont", placeholder: "Container name, Enter", required: true }
+      : { key: "items", label: "What", list: "info", placeholder: "Information, Enter. Add several", required: true },
+  ];
+  if (v.from && v.from !== "none")
+    out.push({
+      key: "from",
+      label: v.fromLabel || "From",
+      list: "cont",
+      placeholder: v.fromLabel ? "Where they look, e.g. Shelf, ERP record (optional). Add a second if they compare" : v.from === "opt" ? "Container (optional)" : "Container, Enter",
+      required: v.from === "req",
+    });
+  if (v.to !== "none")
+    out.push({
+      key: "to",
+      label: v.toLabel || "Into",
+      list: "cont",
+      placeholder:
+        verb === "print" ? "Name of the copy"
+        : verb === "setup" ? "Where it lives, e.g. Jobs drive (optional)"
+        : verb === "check" ? "Where the outcome is written (optional)"
+        : v.to === "opt" ? "Container (optional)"
+        : "Container, Enter",
+      required: v.to === "req",
+    });
+  return out;
+}
+
+/** Switch the draft to another verb, keeping whatever still fits. */
+export function pickVerb(d: Draft, k: VerbKey): Draft {
+  if (d.verb === k) return d;
+  const x = VB[k];
+  const keep = d.verb ? VB[d.verb].group === x.group : false;
+  return {
+    ...d,
+    verb: k,
+    method: x.method ? d.method : null,
+    items: keep || x.group === "info" ? d.items : [],
+    objects: keep || x.group === "container" ? d.objects : [],
+    from: x.from && x.from !== "none" ? d.from : [],
+    to: x.to !== "none" ? d.to : [],
+    toWho: x.toWho ? d.toWho : "",
+    fromWho: x.fromWho ? d.fromWho : "",
+    onFail: x.onFail ? d.onFail : "",
+  };
+}
+
+/** Add a name to one of the draft's boxes. Returns null when there's nothing to add. Duplicates are ignored. */
+export function addToSlot(d: Draft, key: SlotKey, value: string): Draft | null {
+  const t = clean(value);
+  if (!t) return null;
+  if (key === "items") return d.items.some((x) => ci(x.name) === ci(t)) ? d : { ...d, items: [...d.items, { name: t, method: null }] };
+  return d[key].some((x) => ci(x) === ci(t)) ? d : { ...d, [key]: [...d[key], t] };
+}
+
+export function removeFromSlot(d: Draft, key: SlotKey, index: number): Draft {
+  if (key === "items") return { ...d, items: d.items.filter((_, k) => k !== index) };
+  return { ...d, [key]: d[key].filter((_, k) => k !== index) };
+}
+
+/** Add whatever is still typed in the boxes (not yet turned into chips). */
+export function withPending(d: Draft, pending: Partial<Record<SlotKey, string>>): Draft {
+  let out = d;
+  for (const k of ["items", "objects", "from", "to"] as const) {
+    const next = addToSlot(out, k, pending[k] ?? "");
+    if (next) out = next;
+  }
+  return out;
+}
+
+/** Information already listed on the draft's from/to containers, offered as one-click additions. */
+export function fieldSuggestions(m: IfmMap, d: Draft): string[] {
+  const out: string[] = [];
+  for (const cn of [...d.from, ...d.to]) {
+    const c = byName(m.containers, cn);
+    if (!c) continue;
+    for (const f of c.fields) {
+      const i = byId(m.information, f);
+      if (i && !d.items.some((x) => ci(x.name) === ci(i.name)) && !out.some((o) => ci(o) === ci(i.name))) out.push(i.name);
+    }
+  }
+  return out;
+}
