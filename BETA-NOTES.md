@@ -15,7 +15,7 @@ InfoFlow maps how information moves through a business process.
 2. **Start your own map** from a template or a blank page. Add the process steps you know.
 3. **Record actions** by typing a sentence in the box at the bottom, or by using the buttons. Check the **Gaps** tab on the right for things that are missing.
 4. **Say what's on each form or system** in the "What's on it" card.
-5. **Switch to Map.** Try "Risk & bottlenecks" and "Follow one field". Click a box to see what arrives there and what leaves.
+5. **Switch to Map.** Try "Risk & bottlenecks" and "Follow one field". Click a box to see what arrives there and what leaves. Try **Print / Save as PDF**.
 6. **Save to file**, then open that file again from the start page ("Import a file").
 
 ## Keeping your work safe
@@ -30,7 +30,7 @@ InfoFlow maps how information moves through a business process.
 InfoFlow never sends your maps anywhere on its own. That's deliberate, because process maps often hold sensitive business details. You decide what to share:
 
 1. **Share the map itself**: use Save to file and send the `.ifm.json` file (by email, a shared drive and so on). The other person opens it with "Import a file" in their own InfoFlow.
-2. **Show a picture**: take a screenshot of the Map view.
+2. **Print it or save it as a PDF**: in Map view, arrange the map the way you want it, then click **Print / Save as PDF**. You get the picture as you see it on screen, then the whole map as text, step by step. To make a PDF, choose "Save as PDF" as the printer.
 3. **Share it as text**: in Map view, choose **Text list**, then select and copy the text into an email or document.
 
 ## Known limits in this beta
@@ -40,7 +40,7 @@ InfoFlow never sends your maps anywhere on its own. That's deliberate, because p
 3. **Use a current browser**: Chrome, Edge, Firefox or Safari.
 4. **"Read" actions don't draw a line on the map yet.** Only actions that move information between containers do.
 5. **Things you hear in passing** ("they just tell the shipper") are drawn as a dotted rust line into that person's head ("Shipper (in their head)").
-6. Printing and exporting the map as a picture aren't available yet. The map's **Text list** button shows the same map as plain text you can copy.
+6. Printing covers the Map view only (not the capture screen).
 
 ## Sending feedback
 

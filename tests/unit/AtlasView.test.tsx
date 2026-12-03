@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { App } from "../../src/app/App";
 import { BrowserStore } from "../../src/storage/library";
 import { FakeStorage } from "./fakeStorage";
@@ -70,5 +70,35 @@ describe("Map view", () => {
   it("says when there is nothing to draw", () => {
     render(<AtlasView data={atlasData(emptyMap())} />);
     expect(screen.getByTestId("atlas-empty")).toHaveTextContent("Nothing to draw yet");
+  });
+});
+
+describe("Print / Save as PDF", () => {
+  it("lays out the map for printing and opens the print dialog", async () => {
+    vi.useFakeTimers();
+    const printed = vi.fn();
+    window.print = printed;
+    openMap();
+    fireEvent.click(screen.getByTestId("atlas-print"));
+    const sheet = screen.getByTestId("print-sheet");
+    expect(sheet).toHaveTextContent("Dave's shop");
+    expect(sheet).toHaveTextContent("9 containers · 13 information items · 23 transfers");
+    expect(within(sheet).getByRole("heading", { name: "Step 1: Receive PO" })).toBeInTheDocument();
+    await act(async () => { vi.advanceTimersByTime(100); });
+    expect(printed).toHaveBeenCalledTimes(1);
+    expect(screen.getByTestId("print-sheet")).toBeInTheDocument(); // still there while the dialog is open
+    act(() => { window.dispatchEvent(new Event("afterprint")); });
+    expect(screen.queryByTestId("print-sheet")).toBeNull();
+    vi.useRealTimers();
+  });
+
+  it("isn't offered when there is nothing to draw", () => {
+    render(<App store={new BrowserStore(new FakeStorage())} />);
+    fireEvent.click(screen.getByTestId("start-blank"));
+    fireEvent.change(screen.getByTestId("add-step"), { target: { value: "One" } });
+    fireEvent.keyDown(screen.getByTestId("add-step"), { key: "Enter" });
+    fireEvent.click(screen.getByTestId("start-capturing"));
+    fireEvent.click(screen.getByTestId("view-map"));
+    expect(screen.queryByTestId("atlas-print")).toBeNull();
   });
 });

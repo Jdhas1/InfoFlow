@@ -3,20 +3,57 @@
  * Ported from the markup and renderVals() of design/v3/Information Flow Atlas.dc.html.
  * Also offers a plain text list of the same map (approved as the accessible alternative for beta).
  */
-import { useEffect, useMemo, useReducer, useRef, useState } from "react";
+import { useEffect, useImperativeHandle, useMemo, useReducer, useRef, useState, type Ref } from "react";
+import { createPortal } from "react-dom";
 import type { AtlasData } from "./convert";
 import { AtlasEngine } from "./engine";
 import { AtlasModel, LENSES, LENS_NOTES, riskInk, type Lens } from "./model";
 
 const reducedMotion = () => typeof window !== "undefined" && !!window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
 
-/** `embedded`: shown inside Intake, which already names the map, so the header is shorter. */
-export function AtlasView({ data, embedded = false }: { data: AtlasData; embedded?: boolean }) {
+export interface AtlasHandle {
+  /** Open the browser's print dialog (which also offers Save as PDF) with a print layout of the map. */
+  print: () => void;
+}
+
+/**
+ * `embedded`: shown inside Intake, which already names the map (and puts the Print button in its own bar),
+ * so the header is shorter. `ref` lets the page around it start printing.
+ */
+export function AtlasView({ data, embedded = false, ref }: { data: AtlasData; embedded?: boolean; ref?: Ref<AtlasHandle> }) {
   const model = useMemo(() => new AtlasModel(data), [data]);
   const engine = useMemo(() => new AtlasEngine(model, { motion: !reducedMotion() }), [model]);
   const [, rerender] = useReducer((n: number) => n + 1, 0);
   const [view, setView] = useState<"picture" | "list">("picture");
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  /** Set while printing: the picture of the board (null when printing the text list only). */
+  const [printing, setPrinting] = useState<{ img: string | null } | null>(null);
+  const print = () => setPrinting({ img: view === "picture" ? engine.snapshot() : null });
+  useImperativeHandle(ref, () => ({ print }));
+  useEffect(() => {
+    if (!printing) return;
+    // Let the print layout render, then open the dialog. The layout is removed once the browser
+    // says printing is over ("afterprint"), which some browsers send only after print() returns.
+    // The page title becomes the suggested file name in "Save as PDF".
+    const title = document.title;
+    document.title = `${model.name} - map`;
+    const done = () => {
+      document.title = title;
+      setPrinting(null);
+    };
+    window.addEventListener("afterprint", done, { once: true });
+    const t = window.setTimeout(() => {
+      try {
+        window.print();
+      } catch {
+        done();
+      }
+    }, 50);
+    return () => {
+      window.clearTimeout(t);
+      window.removeEventListener("afterprint", done);
+    };
+  }, [printing, model]);
 
   useEffect(() => {
     engine.onChange = rerender;
@@ -70,6 +107,9 @@ export function AtlasView({ data, embedded = false }: { data: AtlasData; embedde
           <button type="button" aria-pressed={view === "picture"} className={view === "picture" ? "is-on" : ""} onClick={() => setView("picture")}>Picture</button>
           <button type="button" aria-pressed={view === "list"} className={view === "list" ? "is-on" : ""} onClick={() => setView("list")}>Text list</button>
         </div>}
+        {!embedded && !empty && (
+          <button type="button" className="btn btn-secondary" onClick={print} data-testid="atlas-print">Print / Save as PDF</button>
+        )}
         {view === "picture" && !empty && (
           <>
             <div className="atlas-show">
@@ -94,6 +134,7 @@ export function AtlasView({ data, embedded = false }: { data: AtlasData; embedde
         )}
       </header>
 
+      {printing && createPortal(<AtlasPrintSheet model={model} img={printing.img} engine={engine} />, document.body)}
       {empty ? (
         <div className="atlas-empty" data-testid="atlas-empty">
           <div className="kicker">Nothing to draw yet</div>
@@ -219,6 +260,40 @@ export function AtlasView({ data, embedded = false }: { data: AtlasData; embedde
 }
 
 type Row = { info: string; method: string; color: string; other: string };
+
+/** What gets printed: a title block, the picture as it is on screen, a key, then the text list. */
+function AtlasPrintSheet({ model, img, engine }: { model: AtlasModel; img: string | null; engine: AtlasEngine }) {
+  const st = engine.state;
+  const lens = LENSES.find((l) => l.k === st.lens)?.label ?? "";
+  const when = new Date().toLocaleString([], { year: "numeric", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
+  return (
+    <div className="print-sheet" data-testid="print-sheet">
+      <header className="print-head">
+        <div className="print-kicker">Information Flow Atlas &middot; printed {when}</div>
+        <h1>{model.name}</h1>
+        <div className="print-meta">
+          {model.containers.length} containers &middot; {model.infos.length} information items &middot; {model.flows.length} transfers
+          {img && <> &middot; Arranged by {lens.toLowerCase()}{st.lens === "journey" && st.trace ? `: ${model.iById[st.trace]?.name ?? ""}` : ""}</>}
+        </div>
+      </header>
+      {img && (
+        <section className="print-picture">
+          <img src={img} alt={`The map, arranged by ${lens.toLowerCase()}`} />
+          <div className="print-key">
+            <span><i className="atlas-line solid" />Automatic</span>
+            <span><i className="atlas-line dashed" />Typed in by hand</span>
+            <span><i className="atlas-line dotted" />Told verbally</span>
+            <span><i className="atlas-shape sq" />Container</span>
+            <span><i className="atlas-shape rust" />Re-keyed or verbal (risk view)</span>
+          </div>
+        </section>
+      )}
+      <section className="print-text">
+        <AtlasTextList model={model} />
+      </section>
+    </div>
+  );
+}
 
 function FlowList({ title, rows }: { title: string; rows: Row[] }) {
   return (
