@@ -29,7 +29,7 @@ export function App({ store }: { store?: BrowserStore }) {
       <footer className="footer">
         <VersionBadge />
         <FeedbackLink />
-        <span className="footer-note">Your maps stay in this browser and in files you save. Nothing is sent anywhere.</span>
+        <span className="footer-note">InfoFlow never sends your maps anywhere. To share one, use Save to file and send the file.</span>
       </footer>
     </div>
   );

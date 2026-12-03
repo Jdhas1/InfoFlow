@@ -25,6 +25,14 @@ InfoFlow maps how information moves through a business process.
 3. Clearing your browser's history or site data, or using a private window, can remove the maps saved in the browser. Your saved files are not affected.
 4. To move a map to another computer, Save to file and import it there.
 
+## Sharing a map
+
+InfoFlow never sends your maps anywhere on its own. That's deliberate, because process maps often hold sensitive business details. You decide what to share:
+
+1. **Share the map itself**: use Save to file and send the `.ifm.json` file (by email, a shared drive and so on). The other person opens it with "Import a file" in their own InfoFlow.
+2. **Show a picture**: take a screenshot of the Map view.
+3. **Share it as text**: in Map view, choose **Text list**, then select and copy the text into an email or document.
+
 ## Known limits in this beta
 
 1. **Laptop or desktop only.** Phones and tablets aren't supported yet.
