@@ -7,7 +7,7 @@ import { useEffect, useImperativeHandle, useMemo, useReducer, useRef, useState, 
 import { createPortal } from "react-dom";
 import type { AtlasData } from "./convert";
 import { AtlasEngine } from "./engine";
-import { AtlasModel, LENSES, LENS_NOTES, riskInk, type Lens } from "./model";
+import { ALERT_INK, AtlasModel, LENSES, LENS_NOTES, LINE, riskInk, type Lens, type Mode, type Reason } from "./model";
 
 const reducedMotion = () => typeof window !== "undefined" && !!window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
 
@@ -25,6 +25,7 @@ export function AtlasView({ data, embedded = false, ref }: { data: AtlasData; em
   const engine = useMemo(() => new AtlasEngine(model, { motion: !reducedMotion() }), [model]);
   const [, rerender] = useReducer((n: number) => n + 1, 0);
   const [view, setView] = useState<"picture" | "list">("picture");
+  const [keyOpen, setKeyOpen] = useState(true);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   /** Set while printing: the picture of the board (null when printing the text list only). */
   const [printing, setPrinting] = useState<{ img: string | null } | null>(null);
@@ -76,8 +77,19 @@ export function AtlasView({ data, embedded = false, ref }: { data: AtlasData; em
     ? `${hoverNode.name} · ${hoverNode.kind === "container" ? hoverNode.system : `${hoverNode.placeN} places`}`
     : st.lens === "journey"
       ? `Following ${model.iById[st.trace ?? ""]?.name ?? "—"} through the process`
-      : st.mode === "containers" ? "Containers and the transfers between them" : "Fields, joined where they travel together";
-  const sel = st.selected ? model.details(st.selected) : null;
+      : st.mode === "containers" ? "Containers and the transfers between them" : "Information fields. Click one to see its journey";
+  const selLine = engine.lineById(st.selected);
+  const lineSel = selLine ? model.lineDetails(selLine, engine.members) : null;
+  const sel = st.selected && !selLine ? model.details(st.selected) : null;
+  const selNode = st.selected ? (model.cById[st.selected] ?? model.iById[st.selected]) : undefined;
+  const reasons = sel && st.selected ? model.reasons(st.selected) : [];
+  const hoverLine = engine.lineById(st.hoverLine);
+  const tip = hoverLine && engine.pointer ? { at: engine.pointer, d: model.lineDetails(hoverLine, engine.members) } : null;
+  const lensLabel = LENSES.find((l) => l.k === st.lens)?.label ?? "";
+  const selectLine = (r: Reason) => {
+    const id = `e:${r.line.a}>${r.line.b}>${r.line.method}`;
+    return engine.lineById(id) ? () => set({ selected: id }) : undefined;
+  };
   const journeyEmpty = st.lens === "journey" && !engine.nodes.length;
 
   const onKey = (e: React.KeyboardEvent) => {
@@ -152,9 +164,11 @@ export function AtlasView({ data, embedded = false, ref }: { data: AtlasData; em
               ))}
               <div className="atlas-note">{LENS_NOTES[st.lens]}</div>
               <div className="atlas-note atlas-mode-note">
-                {st.mode === "containers"
-                  ? "Showing containers only. A line is a transfer of information from one container to the next."
-                  : "Showing information fields only. A line means two fields travel in the same transfer — thick bundles belong in one record; node size is how many containers keep that field."}
+                {st.lens === "journey"
+                  ? "Each line is one move of this field, from one container to the next."
+                  : st.mode === "containers"
+                    ? "Showing containers. A line is information moving from one container to the next: click it to see what moves and how."
+                    : "Showing information fields. A bigger circle is kept in more places. Click a field to see its whole journey and what puts it at risk."}
               </div>
             </section>
 
@@ -174,31 +188,11 @@ export function AtlasView({ data, embedded = false, ref }: { data: AtlasData; em
             )}
 
             <section className="atlas-section">
-              <div className="atlas-small-label">How it moves</div>
-              <div className="atlas-legend">
-                <div><i className="atlas-line solid" aria-hidden="true" />Automatic / generated</div>
-                <div><i className="atlas-line dashed" aria-hidden="true" />Typed in by hand</div>
-                <div><i className="atlas-line dotted" aria-hidden="true" />Verbal / tribal</div>
-                <div className="atlas-note">Particle speed is transfer speed. Slow, sparse, broken lines are where information waits on a person.</div>
-              </div>
-            </section>
-
-            <section className="atlas-section">
-              <div className="atlas-small-label">What the shapes mean</div>
-              <div className="atlas-legend">
-                <div><i className="atlas-shape sq" aria-hidden="true" />A container &mdash; bigger means more traffic</div>
-                <div><i className="atlas-shape ci" aria-hidden="true" />An information field &mdash; bigger means kept in more places</div>
-                <div><i className="atlas-shape rust" aria-hidden="true" />Rust = re-keyed or verbal, in the risk view</div>
-                <div><i className="atlas-shape dot" aria-hidden="true" />Corner dot = something arrives here by word of mouth</div>
-              </div>
-            </section>
-
-            <section className="atlas-section">
-              <div className="atlas-small-label">Most at risk</div>
-              {model.topRisk(6).map((c) => (
+              <div className="atlas-small-label">{st.mode === "information" ? "Fields most at risk" : "Most at risk"}</div>
+              {model.topRisk(6, st.mode).filter((c) => c.r01 > 0).map((c) => (
                 <button key={c.id} type="button" className="btn btn-ghost atlas-risk-row" onClick={() => set({ selected: c.id, lens: "risk" })}>
                   <span className="atlas-pick-name">{c.name}</span>
-                  <span className="atlas-risk-label" style={{ color: riskInk(c.r01) }}>{c.verbal ? `${c.verbal} verbal` : `${c.keyed} rekeyed`}</span>
+                  <span className="atlas-risk-label" style={{ color: riskInk(c.r01) }}>{model.riskSummary(c)}</span>
                 </button>
               ))}
             </section>
@@ -228,11 +222,48 @@ export function AtlasView({ data, embedded = false, ref }: { data: AtlasData; em
               onKeyDown={onKey}
             />
             {journeyEmpty && <div className="atlas-overlay-note">{model.infos.length ? "This field isn't kept in any container yet." : "No information recorded yet."}</div>}
-            <div className="atlas-hint">Drag a node to place it &middot; double-click to release &middot; drag the board to pan &middot; scroll to zoom &middot; hover to trace &middot; click to isolate</div>
+            <div className="atlas-caption" data-testid="atlas-caption">Arranged by {lensLabel.toLowerCase()}{st.lens === "journey" && st.trace ? `: ${model.iById[st.trace]?.name ?? ""}` : ""}</div>
+            <div className="atlas-hint">Click a box, circle or line for details &middot; drag to move &middot; scroll to zoom</div>
             <div className="atlas-status" data-testid="atlas-status">{statusLine}</div>
+            <MapKey mode={st.mode} lens={st.lens} open={keyOpen} onToggle={() => setKeyOpen(!keyOpen)} />
+            {tip && (
+              <div className="atlas-tip" data-testid="atlas-tip" style={{ left: tip.at.x + 14, top: tip.at.y + 14 }} role="tooltip">
+                <div className="atlas-tip-route">{tip.d.from} &rarr; {tip.d.to}</div>
+                <div style={{ color: tip.d.color }}>{tip.d.alert || tip.d.manual ? "\u26A0 " : ""}{tip.d.method} &middot; {tip.d.rows.length} {tip.d.rows.length === 1 ? "field" : "fields"}</div>
+                <div className="atlas-tip-fields">{tip.d.rows.slice(0, 4).map((r) => r.info).join(", ")}{tip.d.rows.length > 4 ? ` and ${tip.d.rows.length - 4} more` : ""}</div>
+                <div className="atlas-tip-more">Click the line for details</div>
+              </div>
+            )}
           </main>
 
-          {sel && (
+          {lineSel && (
+            <aside className="atlas-sel" aria-label="Selected line" data-testid="atlas-selection">
+              <div className="card blueprint atlas-sel-card">
+                <i className="corner tl" /><i className="corner tr" /><i className="corner bl" /><i className="corner br" />
+                <div className="card-kicker">Line &middot; {lineSel.rows.length} {lineSel.rows.length === 1 ? "field moves" : "fields move"} this way</div>
+                <div className="card-title atlas-sel-name">{lineSel.from} &rarr; {lineSel.to}</div>
+                <div className="card-body atlas-sel-meta" style={{ color: lineSel.color }}>{lineSel.alert || lineSel.manual ? "\u26A0 " : ""}{lineSel.method}</div>
+                {lineSel.issue && <div className={`atlas-issue${lineSel.alert ? " is-alert" : ""}`} data-testid="line-issue">{lineSel.issue}</div>}
+                <div className="atlas-sel-actions">
+                  <button type="button" className="btn btn-secondary atlas-small-btn" onClick={() => engine.centerOnSelected()}>Center on this</button>
+                </div>
+                <button type="button" className="btn btn-ghost atlas-close" onClick={() => set({ selected: null })}>Close</button>
+              </div>
+              <div className="atlas-sel-body">
+                <div className="atlas-flows">
+                  <div className="atlas-small-label">What moves on this line ({lineSel.rows.length})</div>
+                  {lineSel.rows.map((r, i) => (
+                    <div key={i} className="atlas-flow">
+                      <span className="atlas-flow-info">{r.info}</span>
+                      {(r.route || r.by) && <span className="atlas-flow-other">{[r.route, r.by].filter(Boolean).join(" · ")}</span>}
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </aside>
+          )}
+
+          {sel && selNode && (
             <aside className="atlas-sel" aria-label="Selected" data-testid="atlas-selection">
               <div className="card blueprint atlas-sel-card">
                 <i className="corner tl" /><i className="corner tr" /><i className="corner bl" /><i className="corner br" />
@@ -244,12 +275,18 @@ export function AtlasView({ data, embedded = false, ref }: { data: AtlasData; em
                   <span className="tag tag-accent">{sel.tagB}</span>
                   <span className="tag tag-outline" style={{ borderColor: riskInk(sel.risk), color: riskInk(sel.risk) }}>{sel.riskLabel}</span>
                 </div>
+                <div className="atlas-sel-actions">
+                  <button type="button" className="btn btn-secondary atlas-small-btn" onClick={() => engine.centerOnSelected()} disabled={!engine.nodes.some((n) => n.id === selNode.id)}>Center on this</button>
+                  {selNode.kind === "info" && !(st.lens === "journey" && st.trace === selNode.id) && (
+                    <button type="button" className="btn btn-primary atlas-small-btn" onClick={() => set({ lens: "journey", trace: selNode.id })}>Show its journey on the map</button>
+                  )}
+                </div>
                 <button type="button" className="btn btn-ghost atlas-close" onClick={() => set({ selected: null })}>Close</button>
               </div>
               <div className="atlas-sel-body">
+                <ReasonList label={sel.riskLabel} reasons={reasons} kind={selNode.kind} placeN={selNode.placeN} onPick={selectLine} />
                 <FlowList title={sel.inTitle} rows={sel.inbound} />
                 <FlowList title={sel.outTitle} rows={sel.outbound} />
-                <div className="atlas-diagnosis">{sel.diagnosis}</div>
               </div>
             </aside>
           )}
@@ -279,18 +316,99 @@ function AtlasPrintSheet({ model, img, engine }: { model: AtlasModel; img: strin
       {img && (
         <section className="print-picture">
           <img src={img} alt={`The map, arranged by ${lens.toLowerCase()}`} />
-          <div className="print-key">
-            <span><i className="atlas-line solid" />Automatic</span>
-            <span><i className="atlas-line dashed" />Typed in by hand</span>
-            <span><i className="atlas-line dotted" />Told verbally</span>
-            <span><i className="atlas-shape sq" />Container</span>
-            <span><i className="atlas-shape rust" />Re-keyed or verbal (risk view)</span>
-          </div>
+          <MapKey mode={st.mode} lens={st.lens} printed />
         </section>
       )}
       <section className="print-text">
         <AtlasTextList model={model} />
       </section>
+    </div>
+  );
+}
+
+/** A small sample of a line, drawn exactly as the map draws it. */
+function LineSample({ kind }: { kind: "auto" | "manual" | "alert" }) {
+  const color = LINE[kind];
+  const dash = kind === "manual" ? "7 6" : kind === "alert" ? "2 5" : undefined;
+  return (
+    <svg className="atlas-key-line" width="34" height="10" viewBox="0 0 34 10" aria-hidden="true">
+      <circle cx="3" cy="5" r="2.4" fill={color} />
+      <line x1="3" y1="5" x2="26" y2="5" stroke={color} strokeWidth="2" strokeDasharray={dash} />
+      <path d="M33 5 L25 1.2 L25 8.8 Z" fill={color} />
+    </svg>
+  );
+}
+
+/** The map's key: a fixed box on the board itself (and on the printout), like a printed map's legend. */
+export function MapKey({ mode, lens, printed = false, open = true, onToggle }: { mode: Mode; lens: Lens; printed?: boolean; open?: boolean; onToggle?: () => void }) {
+  const lines = mode === "containers" || lens === "journey";
+  const risk = lens === "risk";
+  return (
+    <section className={`atlas-key${printed ? " is-printed" : ""}${open ? "" : " is-folded"}`} aria-label="Map key" data-testid={printed ? "print-key" : "atlas-key"}>
+      <div className="atlas-key-head">
+        <span className="atlas-small-label">Key</span>
+        {!printed && onToggle && (
+          <button type="button" className="btn btn-ghost atlas-key-fold" aria-expanded={open} onClick={onToggle}>{open ? "Hide" : "Show"}</button>
+        )}
+      </div>
+      {open && (
+        <div className="atlas-key-body">
+          {lines && (
+            <>
+              <div className="atlas-key-row"><LineSample kind="auto" /><span style={{ color: LINE.auto }}>Automatic</span></div>
+              <div className="atlas-key-row">
+                <LineSample kind="manual" />
+                <span style={{ color: LINE.manual }}>By hand (typed, pasted, written)</span>
+                <span className="atlas-key-flag">&#9888; Risky</span>
+              </div>
+              <div className="atlas-key-row">
+                <LineSample kind="alert" />
+                <span style={{ color: ALERT_INK }}>&#9888; Needs attention: by voice, or never recorded</span>
+              </div>
+              <div className="atlas-key-note">Dot = leaves &middot; arrow = arrives</div>
+            </>
+          )}
+          {mode === "containers" || lens === "journey" ? (
+            <div className="atlas-key-row"><i className="atlas-shape sq" aria-hidden="true" /><span>Container (bigger = busier)</span></div>
+          ) : (
+            <div className="atlas-key-row"><i className="atlas-shape ci" aria-hidden="true" /><span>Information field (bigger = kept in more places)</span></div>
+          )}
+          {risk ? (
+            <div className="atlas-key-row"><i className="atlas-shape rust" aria-hidden="true" /><span style={{ color: ALERT_INK }}>Red = among the riskiest on this map{printed ? "" : ": click it to see why"}</span></div>
+          ) : mode === "containers" && (
+            <div className="atlas-key-row"><i className="atlas-shape dot" aria-hidden="true" /><span>Red corner dot = arrives by word of mouth</span></div>
+          )}
+        </div>
+      )}
+    </section>
+  );
+}
+
+/** Why something is risky, one line each, worst first. Each one can jump to the line it is about. */
+function ReasonList({ label, reasons, kind, placeN, onPick }: { label: string; reasons: Reason[]; kind: "container" | "info"; placeN: number; onPick: (r: Reason) => (() => void) | undefined }) {
+  const many = kind === "info" && placeN >= 3;
+  return (
+    <div className="atlas-reasons" data-testid="atlas-reasons">
+      <div className="atlas-small-label">Why it&rsquo;s marked &ldquo;{label}&rdquo;</div>
+      {!reasons.length && !many && (
+        <p className="atlas-reason-none">Nothing {kind === "container" ? "arrives here" : "about it moves"} by hand, by word of mouth or by an unrecorded method.</p>
+      )}
+      {reasons.map((r, i) => {
+        const pick = onPick(r);
+        const body = (
+          <>
+            <span className="atlas-reason-what"><strong>{r.fields.join(", ")}</strong> {r.where}</span>
+            <span className="atlas-reason-issue" style={{ color: r.alert ? ALERT_INK : LINE.manual }}>&#9888; {r.issue}</span>
+          </>
+        );
+        return pick ? (
+          <button key={i} type="button" className="atlas-reason is-link" onClick={pick} title="Show this line on the map">{body}</button>
+        ) : (
+          <div key={i} className="atlas-reason">{body}</div>
+        );
+      })}
+      {many && <div className="atlas-reason"><span className="atlas-reason-issue" style={{ color: LINE.manual }}>&#9888; Kept in {placeN} places, so the copies can drift apart.</span></div>}
+      <p className="atlas-reason-note">&ldquo;High risk&rdquo;, &ldquo;Watch&rdquo; and &ldquo;Clean&rdquo; compare it with everything else on this map.</p>
     </div>
   );
 }
@@ -322,7 +440,10 @@ export function AtlasTextList({ model }: { model: AtlasModel }) {
           <ol>
             {top.map((c) => (
               <li key={c.id}>
-                <strong>{c.name}</strong>: {c.keyed} re-keyed, {c.verbal} verbal ({model.details(c.id)!.riskLabel.toLowerCase()})
+                <strong>{c.name}</strong>: {model.riskSummary(c)} ({model.details(c.id)!.riskLabel.toLowerCase()})
+                <ul>
+                  {model.reasons(c.id).map((r, i) => <li key={i}>{r.fields.join(", ")} {r.where}: {r.issue}</li>)}
+                </ul>
               </li>
             ))}
           </ol>

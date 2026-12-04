@@ -15,16 +15,41 @@ export interface MethodStyle {
   dash: number[] | null;
   color: string;
   ink: string;
+  /** Needs attention: told by voice, or how it moves was never recorded. Drawn in the alert color. */
+  alert: boolean;
+  /** Done by a person (typed, pasted, written, scanned): risky, so the key flags it. */
+  manual: boolean;
 }
+
+/**
+ * Line colors. Each is also dark enough to read as text, so the key can print a method's name in the
+ * same color as its line. ALERT is the one "needs attention" color (approved by Jared, Dec 2026).
+ */
+export const LINE = { auto: "#416180", manual: "#2f6aa6", alert: "#c43d17" } as const;
+export const ALERT_INK = "#a3330f";
+
+/** A method this risky or worse is done by hand. */
+const MANUAL_RISK = 1.5;
 
 /** Built-in styles; a map's own method list (from Intake) is merged over these. */
 const BASE_METHODS: Record<string, MethodStyle> = {
-  gen: { label: "Generated here", speed: 0.5, dash: null, risk: 0, color: "#416180", ink: "#416180" },
-  auto: { label: "Copied automatically", speed: 0.58, dash: null, risk: 0.2, color: "#416180", ink: "#416180" },
-  recv: { label: "Received", speed: 0.4, dash: null, risk: 0.5, color: "#416180", ink: "#416180" },
-  scan: { label: "Scanned / re-entered", speed: 0.24, dash: [7, 6], risk: 1.5, color: "#749dc4", ink: "#2c455d" },
-  key: { label: "Typed in by hand", speed: 0.17, dash: [7, 6], risk: 2.2, color: "#749dc4", ink: "#2c455d" },
-  verbal: { label: "Verbal / tribal", speed: 0.1, dash: [2, 7], risk: 3.4, color: "#b4552f", ink: "#8f3f20" },
+  gen: { label: "Generated here", speed: 0.5, dash: null, risk: 0, color: LINE.auto, ink: LINE.auto, alert: false, manual: false },
+  auto: { label: "Copied automatically", speed: 0.58, dash: null, risk: 0.2, color: LINE.auto, ink: LINE.auto, alert: false, manual: false },
+  recv: { label: "Received", speed: 0.4, dash: null, risk: 0.5, color: LINE.auto, ink: LINE.auto, alert: false, manual: false },
+  scan: { label: "Scanned / re-entered", speed: 0.24, dash: [7, 6], risk: 1.5, color: LINE.manual, ink: LINE.manual, alert: false, manual: true },
+  key: { label: "Typed in by hand", speed: 0.17, dash: [7, 6], risk: 2.2, color: LINE.manual, ink: LINE.manual, alert: false, manual: true },
+  verbal: { label: "Verbal / tribal", speed: 0.1, dash: [2, 7], risk: 3.4, color: LINE.alert, ink: ALERT_INK, alert: true, manual: false },
+};
+
+/** What is wrong with moving information this way, in plain words (null when nothing is). */
+const ISSUE: Record<string, string> = {
+  typed: "Typed in by hand, so a typo can slip in.",
+  key: "Typed in by hand, so a typo can slip in.",
+  paste: "Copied and pasted by hand, so the wrong value can be pasted.",
+  written: "Written by hand, so it can be misread later.",
+  scan: "Scanned or re-entered, so it can be misread.",
+  verbal: "Passed on by word of mouth. Nothing is written down.",
+  unknown: "How it moves was never recorded. Ask who moves it and how.",
 };
 
 /**
@@ -48,6 +73,8 @@ export interface ANode {
   outN: number;
   keyed: number;
   verbal: number;
+  /** Transfers whose method was never recorded. */
+  unrecorded?: number;
   risk: number;
   r01: number;
   /** Information: container ids where it lives. */
@@ -66,6 +93,21 @@ export interface Flow {
   from: string;
   to: string;
   method: string;
+  /** Who moved it, and at which step (names; optional in the data). */
+  by?: string | null;
+  step?: string | null;
+}
+
+/** One reason something is risky, tied to the line it comes from. */
+export interface Reason {
+  /** The fields involved. */
+  fields: string[];
+  /** "from X" / "to Y" / "X → Y". */
+  where: string;
+  issue: string;
+  /** The line this reason is about (container view): from, to, method. */
+  line: { a: string; b: string; method: string };
+  alert: boolean;
 }
 
 export interface AEdge {
@@ -81,7 +123,6 @@ export const LENSES: { k: Lens; label: string }[] = [
   { k: "step", label: "Process step" },
   { k: "owner", label: "Role / owner" },
   { k: "system", label: "System of record" },
-  { k: "type", label: "Information type" },
   { k: "risk", label: "Risk & bottlenecks" },
   { k: "journey", label: "Follow one field" },
 ];
@@ -93,7 +134,7 @@ export const LENS_NOTES: Record<Lens, string> = {
   owner: "Clustered by who owns the container. Lines crossing between clusters are handoffs between people.",
   system: "Clustered by system of record. A field appearing in several clusters is a field kept in several places.",
   type: "Clustered by what kind of information it is, regardless of who holds it or when.",
-  risk: "Three bands by re-keying and verbal dependency, worst at the top — read it as a triage list.",
+  risk: "Three bands, worst at the top. Red means among the riskiest on this map: click one to see why.",
 };
 
 export class AtlasModel {
@@ -112,6 +153,8 @@ export class AtlasModel {
     this.name = d.name || "Untitled map";
     const stepOrder: Record<string, number> = {};
     d.steps.forEach((s, i) => (stepOrder[s.id] = s.order ?? i));
+    const stepName: Record<string, string> = {};
+    d.steps.forEach((s) => (stepName[s.id] = s.label));
     this.steps = [...d.steps].sort((a, b) => stepOrder[a.id]! - stepOrder[b.id]!).map((s) => s.label);
     for (const m of d.methods) {
       const base = this.methods[m.id] ?? BASE_METHODS.key!;
@@ -120,8 +163,10 @@ export class AtlasModel {
         speed: m.speed ?? base.speed,
         risk: m.risk ?? base.risk,
         dash: m.style === "dotted" ? [2, 7] : m.style === "dashed" ? [7, 6] : null,
-        color: m.style === "dotted" ? "#b4552f" : m.style === "dashed" ? "#749dc4" : "#416180",
-        ink: m.style === "dotted" ? "#8f3f20" : m.style === "dashed" ? "#2c455d" : "#416180",
+        color: m.style === "dotted" ? LINE.alert : m.style === "dashed" ? LINE.manual : LINE.auto,
+        ink: m.style === "dotted" ? ALERT_INK : m.style === "dashed" ? LINE.manual : LINE.auto,
+        alert: m.style === "dotted",
+        manual: m.style !== "dotted" && (m.risk ?? base.risk) >= MANUAL_RISK,
       };
     }
     const blank = { inN: 0, outN: 0, keyed: 0, verbal: 0, risk: 0, r01: 0, places: {}, placeN: 0 };
@@ -135,7 +180,7 @@ export class AtlasModel {
     }));
     this.infos.forEach((n) => (this.iById[n.id] = n));
     this.flows = d.transfers
-      .map((t) => ({ info: t.information, from: t.from, to: t.to, method: t.method }))
+      .map((t) => ({ info: t.information, from: t.from, to: t.to, method: t.method, by: t.by ?? null, step: t.step ? (stepName[t.step] ?? null) : null }))
       .filter((f) => this.cById[f.from] && this.cById[f.to] && this.iById[f.info]);
     this.flows.forEach((f) => { if (!this.methods[f.method]) f.method = "key"; });
     this.build();
@@ -151,6 +196,7 @@ export class AtlasModel {
       a.outN++; b.inN++; a.risk += m.risk * 0.45; b.risk += m.risk;
       if (KEYED.has(f.method)) { b.keyed++; inf.keyed++; }
       if (f.method === "verbal") { b.verbal++; inf.verbal++; }
+      if (f.method === "unknown") { b.unrecorded = (b.unrecorded ?? 0) + 1; inf.unrecorded = (inf.unrecorded ?? 0) + 1; }
       inf.risk += m.risk; inf.places[f.from] = 1; inf.places[f.to] = 1;
     }
     // a field defined on a container lives there even if no recorded transfer moves it
@@ -239,8 +285,30 @@ export class AtlasModel {
     return n.cat;
   }
 
-  /** Merge nodes into one per group ("Collapse clusters"). */
-  collapse(nodes: ANode[], edges: AEdge[], lens: Lens): { nodes: ANode[]; edges: AEdge[]; members: Record<string, string[]> } {
+  /**
+   * The lines actually drawn. Unlike activeEdges() (which the layout uses, as in the prototype), a
+   * container pair gets one line per way of moving, so one unrecorded field doesn't paint the whole
+   * connection red. Information fields get no lines: the old "travel together" lines read as
+   * movements and confused people; a field's real path is its journey.
+   */
+  drawnEdges(nodes: ANode[], lens: Lens, mode: Mode, trace: string | null): AEdge[] {
+    if (lens === "journey") return this.activeEdges(nodes, lens, mode, trace);
+    if (mode !== "containers") return [];
+    const live = new Set(nodes.map((n) => n.id));
+    const agg: Record<string, AEdge> = {};
+    const out: AEdge[] = [];
+    for (const f of this.flows) {
+      if (!live.has(f.from) || !live.has(f.to)) continue;
+      const k = `${f.from}>${f.to}>${f.method}`;
+      const e = agg[k];
+      if (e) { e.w++; e.infos.push(f.info); continue; }
+      out.push((agg[k] = { a: f.from, b: f.to, w: 1, method: f.method, infos: [f.info] }));
+    }
+    return out;
+  }
+
+  /** Merge nodes into one per group ("Collapse clusters"). `byMethod` keeps one line per way of moving. */
+  collapse(nodes: ANode[], edges: AEdge[], lens: Lens, byMethod = false): { nodes: ANode[]; edges: AEdge[]; members: Record<string, string[]> } {
     const gs: Record<string, ANode[]> = {};
     const byNode: Record<string, string> = {};
     const members: Record<string, string[]> = {};
@@ -267,14 +335,15 @@ export class AtlasModel {
     for (const e of edges) {
       const a = byNode[e.a], b = byNode[e.b];
       if (!a || !b || a === b) continue;
-      const k = `${a}>${b}`;
+      const k = byMethod ? `${a}>${b}>${e.method}` : `${a}>${b}`;
       const x = agg[k];
       if (x) {
         x.w += e.w;
+        x.infos.push(...e.infos);
         if (this.method(e.method).risk > this.method(x.method).risk) x.method = e.method;
         continue;
       }
-      agg[k] = { a: `g:${a}`, b: `g:${b}`, w: e.w, method: e.method, infos: [] };
+      agg[k] = { a: `g:${a}`, b: `g:${b}`, w: e.w, method: e.method, infos: byMethod ? [...e.infos] : [] };
       out.push(agg[k]!);
     }
     return { nodes: gnodes, edges: out, members };
@@ -334,8 +403,85 @@ export class AtlasModel {
     return best?.id ?? null;
   }
 
-  topRisk(n = 6): ANode[] {
-    return [...this.containers].sort((a, b) => b.r01 - a.r01).slice(0, n);
+  /** The riskiest containers, or the riskiest fields when the map shows fields. */
+  topRisk(n = 6, mode: Mode = "containers"): ANode[] {
+    return [...(mode === "information" ? this.infos : this.containers)].sort((a, b) => b.r01 - a.r01).slice(0, n);
+  }
+
+  /** "2 by hand · 1 by voice · 1 unrecorded": what makes a node risky, in a few words (from its reasons). */
+  riskSummary(n: ANode): string {
+    let hand = 0, voice = 0, unrec = 0, other = 0;
+    for (const r of this.reasons(n.id)) {
+      const k = r.fields.length, m = this.method(r.line.method);
+      if (r.line.method === "verbal") voice += k;
+      else if (r.line.method === "unknown") unrec += k;
+      else if (m.manual) hand += k;
+      else other += k;
+    }
+    const parts: string[] = [];
+    if (hand) parts.push(`${hand} by hand`);
+    if (voice) parts.push(`${voice} by voice`);
+    if (unrec) parts.push(`${unrec} unrecorded`);
+    if (other) parts.push(`${other} other`);
+    return parts.join(" · ") || "nothing risky";
+  }
+
+  /** The plain-words problem with a way of moving information, or null if there isn't one. */
+  issue(method: string): string | null {
+    const m = this.method(method);
+    if (ISSUE[method]) return ISSUE[method]!;
+    if (m.alert) return `Needs attention: ${m.label.toLowerCase()}.`;
+    if (m.manual) return `${m.label}: done by hand, so mistakes can slip in.`;
+    return null;
+  }
+
+  /**
+   * Why a container or field is risky: each hand-made, spoken or unrecorded move, grouped by the
+   * line it travels on, worst first.
+   */
+  reasons(id: string): Reason[] {
+    const node = this.cById[id] ?? this.iById[id];
+    if (!node) return [];
+    const name = (cid: string) => this.cById[cid]?.name ?? cid;
+    const groups: Record<string, Reason & { risk: number }> = {};
+    const add = (f: Flow, where: string) => {
+      const issue = this.issue(f.method);
+      if (!issue) return;
+      const k = `${f.from}>${f.to}>${f.method}`;
+      const m = this.method(f.method);
+      const r = (groups[k] ??= { fields: [], where, issue, line: { a: f.from, b: f.to, method: f.method }, alert: m.alert, risk: m.risk });
+      const fname = this.iById[f.info]?.name ?? f.info;
+      if (!r.fields.includes(fname)) r.fields.push(fname);
+    };
+    if (node.kind === "container") {
+      for (const f of this.flows) {
+        if (f.to === id) add(f, `from ${name(f.from)}`);
+        else if (f.from === id && this.method(f.method).alert) add(f, `to ${name(f.to)}`);
+      }
+    } else {
+      for (const f of this.flows) if (f.info === id) add(f, `${name(f.from)} → ${name(f.to)}`);
+    }
+    return Object.values(groups)
+      .sort((a, b) => b.risk - a.risk)
+      .map(({ risk: _r, ...r }) => r);
+  }
+
+  /** Everything about one drawn line: where it runs, how, and what each field on it is at risk of. */
+  lineDetails(e: AEdge, members: Record<string, string[]> = {}) {
+    const ids = (x: string) => new Set(members[x] ?? [x]);
+    const from = ids(e.a), to = ids(e.b);
+    const flows = this.flows.filter((f) => from.has(f.from) && to.has(f.to) && f.method === e.method);
+    const m = this.method(e.method);
+    const nm = (x: string) => this.cById[x]?.name ?? (x.startsWith("g:") ? x.slice(2) : x);
+    const issue = this.issue(e.method);
+    return {
+      from: nm(e.a), to: nm(e.b), method: m.label, color: m.ink, alert: m.alert, manual: m.manual, issue,
+      rows: flows.map((f) => ({
+        info: this.iById[f.info]?.name ?? f.info,
+        route: members[e.a] || members[e.b] ? `${nm(f.from)} → ${nm(f.to)}` : "",
+        by: [f.by ? `by ${f.by}` : "", f.step ? `at ${f.step}` : ""].filter(Boolean).join(" "),
+      })),
+    };
   }
 
   owners(): string[] {
@@ -344,9 +490,9 @@ export class AtlasModel {
 }
 
 export function riskColor(v: number): string {
-  return v > 0.62 ? "#b4552f" : v > 0.3 ? "#597ea3" : "#94bce3";
+  return v > 0.62 ? LINE.alert : v > 0.3 ? "#597ea3" : "#94bce3";
 }
 /** The same three bands, at steps that stay readable as small text. */
 export function riskInk(v: number): string {
-  return v > 0.62 ? "#8f3f20" : v > 0.3 ? "#416180" : "#5d5d60";
+  return v > 0.62 ? ALERT_INK : v > 0.3 ? "#416180" : "#5d5d60";
 }

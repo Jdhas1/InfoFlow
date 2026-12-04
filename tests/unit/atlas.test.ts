@@ -155,7 +155,9 @@ describe("matches the prototype Atlas", () => {
       P.state = { ...P.state, selected: id };
       const p = P.selPayload();
       const d = M.details(id)!;
-      expect({ ...d, risk: undefined }).toMatchObject({ kicker: p.kicker, name: p.name, meta: p.meta, inbound: p.inbound, outbound: p.outbound, inTitle: p.inTitle, outTitle: p.outTitle });
+      // same words; the colors changed on purpose in stage 9 (one alert color, readable hand-made blue)
+      const words = (rows: any[]) => rows.map(({ color: _c, ...r }: any) => r);
+      expect({ ...d, inbound: words(d.inbound), outbound: words(d.outbound) }).toMatchObject({ kicker: p.kicker, name: p.name, meta: p.meta, inbound: words(p.inbound), outbound: words(p.outbound), inTitle: p.inTitle, outTitle: p.outTitle });
     }
   });
 });

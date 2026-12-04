@@ -97,7 +97,10 @@ describe("Atlas conversion of the sample map", () => {
   });
 
   it("has the same written transfers, plus rust dotted 'verbal' lines for Tell (approved change 4.5)", () => {
-    expect(ours.transfers.filter((t) => t.method !== "verbal")).toEqual(theirs.transfers);
+    // who moved it and at which step were added in stage 9 (optional; the prototype didn't have them)
+    const bare = ours.transfers.map(({ by: _by, step: _step, ...t }) => t);
+    expect(bare.filter((t) => t.method !== "verbal")).toEqual(theirs.transfers);
+    expect(ours.transfers.filter((t) => t.method !== "verbal").every((t) => t.step && "by" in t)).toBe(true);
     expect(ours.transfers.filter((t) => t.method === "verbal").length).toBeGreaterThan(0);
   });
 

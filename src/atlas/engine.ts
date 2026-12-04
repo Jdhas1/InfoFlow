@@ -3,7 +3,8 @@
  * draws to a <canvas>, and handles pan, zoom, drag, hover and click.
  * Ported from layout(), tick(), draw(), initCanvas() and startLoop() in the prototype Atlas.
  */
-import { AtlasModel, riskColor, type AEdge, type ANode, type Lens, type Mode } from "./model";
+import { AtlasModel, LINE, riskColor, type AEdge, type ANode, type Lens, type Mode } from "./model";
+import { distToPath, routeLines, type Box, type Pt } from "./route";
 
 const WORLD = { w: 1680, h: 1000 };
 
@@ -11,8 +12,11 @@ export interface AtlasViewState {
   lens: Lens;
   mode: Mode;
   collapsed: boolean;
+  /** A container, a field, or a line (line ids start with "e:"). */
   selected: string | null;
   hover: string | null;
+  /** The line under the pointer, if any. */
+  hoverLine: string | null;
   q: string;
   offOwners: string[];
   trace: string | null;
@@ -46,8 +50,18 @@ export class AtlasEngine {
   onChange: () => void = () => {};
 
   nodes: ANode[] = [];
+  /** What the layout pulls on (as in the prototype). Not drawn. */
   edges: AEdge[] = [];
+  /** What is drawn: one line per container pair and way of moving. */
+  lines: AEdge[] = [];
+  private lineIndex: Record<string, number> = {};
+  private routes: (Pt[] | null)[] = [];
+  private routeKey = "";
+  private routedFull = false;
+  /** Where the pointer is on the board (screen pixels), for the line tooltip. */
+  pointer: { x: number; y: number } | null = null;
   private nodeById: Record<string, ANode> = {};
+  private layoutAdj: { out: Record<string, string[]>; in: Record<string, string[]> } = { out: {}, in: {} };
   private adj: { out: Record<string, string[]>; in: Record<string, string[]> } = { out: {}, in: {} };
   private groups: Group[] = [];
   private memberOf: Record<string, string[]> = {};
@@ -66,11 +80,13 @@ export class AtlasEngine {
   private ro: ResizeObserver | null = null;
   private cleanup: (() => void)[] = [];
   matchCount = 0;
+  /** Screen space kept free at the top (caption) and bottom (the key), in pixels. */
+  insets = { top: 24, bottom: 64 };
 
   constructor(model: AtlasModel, private opts: EngineOptions = {}, initial: Partial<AtlasViewState> = {}) {
     this.model = model;
     this.state = {
-      lens: "step", mode: "containers", collapsed: false, selected: null, hover: null, q: "", offOwners: [],
+      lens: "step", mode: "containers", collapsed: false, selected: null, hover: null, hoverLine: null, q: "", offOwners: [],
       trace: model.busiestInfo(), ...initial,
     };
     const all = [...model.containers, ...model.infos];
@@ -85,7 +101,7 @@ export class AtlasEngine {
     const prev = this.state;
     this.state = { ...prev, ...patch };
     if (RELAYOUT.some((k) => prev[k] !== this.state[k])) this.layout();
-    if (prev.selected !== this.state.selected && this.state.selected) this.centerOn(this.state.selected);
+    // Selecting something never moves the map (Jared, Dec 2026). "Center on this" does, on request.
     this.frame(0);
     this.onChange();
   }
@@ -96,9 +112,11 @@ export class AtlasEngine {
     const M = this.model;
     let nodes = M.activeNodes(lens, mode, offOwners, trace);
     let edges = M.activeEdges(nodes, lens, mode, trace);
+    let lines = M.drawnEdges(nodes, lens, mode, trace);
     this.memberOf = {};
     if (this.state.collapsed) {
       const c = M.collapse(nodes, edges, lens);
+      lines = M.collapse(nodes, lines, lens, true).edges;
       nodes = c.nodes;
       edges = c.edges;
       this.memberOf = c.members;
@@ -110,13 +128,24 @@ export class AtlasEngine {
     }
     this.nodes = nodes;
     this.edges = edges;
+    this.lines = lines;
+    this.lineIndex = {};
+    lines.forEach((e, i) => (this.lineIndex[AtlasEngine.lineId(e)] = i));
+    this.routeKey = "";
     this.nodeById = {};
     nodes.forEach((n) => (this.nodeById[n.id] = n));
-    this.adj = { out: {}, in: {} };
-    for (const e of edges) {
-      (this.adj.out[e.a] ??= []).push(e.b);
-      (this.adj.in[e.b] ??= []).push(e.a);
-    }
+    const adjOf = (list: AEdge[]) => {
+      const adj = { out: {} as Record<string, string[]>, in: {} as Record<string, string[]> };
+      for (const e of list) {
+        (adj.out[e.a] ??= []).push(e.b);
+        (adj.in[e.b] ??= []).push(e.a);
+      }
+      return adj;
+    };
+    this.layoutAdj = adjOf(edges);
+    this.adj = adjOf(lines);
+    if (this.state.selected?.startsWith("e:") && this.lineIndex[this.state.selected] == null) this.state = { ...this.state, selected: null };
+    if (this.state.hoverLine && this.lineIndex[this.state.hoverLine] == null) this.state = { ...this.state, hoverLine: null };
     this.groups = [];
     if (lens === "journey") this.layoutJourney(nodes);
     else if (lens === "step") this.layoutSteps(nodes);
@@ -161,7 +190,7 @@ export class AtlasEngine {
       for (const k of seq) {
         const list = cols[k]!;
         for (const n of list) {
-          const nb = [...(this.adj.in[n.id] ?? []), ...(this.adj.out[n.id] ?? [])].filter((id) => order[id] != null && this.nodeById[id] && this.nodeById[id]!.step !== k);
+          const nb = [...(this.layoutAdj.in[n.id] ?? []), ...(this.layoutAdj.out[n.id] ?? [])].filter((id) => order[id] != null && this.nodeById[id] && this.nodeById[id]!.step !== k);
           n._b = nb.length ? nb.reduce((a, id) => a + order[id]!, 0) / nb.length : order[n.id];
         }
         list.sort((a, b) => a._b! - b._b! || a.idx - b.idx);
@@ -185,7 +214,7 @@ export class AtlasEngine {
     sorted.forEach((n) => bands[n.r01 > 0.62 ? 0 : n.r01 > 0.3 ? 1 : 2]!.push(n));
     const CW = 212, CH = 128, perRow = 7;
     let yb = 120;
-    const labels = ["Rekeyed or verbal — fix first", "Mixed", "Flows cleanly"];
+    const labels = ["Fix first: by hand, by voice or unrecorded", "Watch", "Flows cleanly"];
     bands.forEach((band, bi) => {
       if (!band.length) return;
       const rows = Math.ceil(band.length / perRow);
@@ -342,7 +371,7 @@ export class AtlasEngine {
 
   /* ---------- highlighting ---------- */
   private focusSets() {
-    const id = this.state.selected || this.state.hover;
+    const id = this.state.hover || (this.state.selected?.startsWith("e:") ? null : this.state.selected);
     if (!id) return null;
     const up: Record<string, number> = {}, down: Record<string, number> = {};
     const walk = (dir: "in" | "out", start: string, seen: Record<string, number>, depth: number) => {
@@ -388,23 +417,62 @@ export class AtlasEngine {
     return (9 + Math.min(13, nd.placeN * 1.7)) * (risky ? 0.8 + nd.r01 * 0.6 : 1);
   }
 
-  /** Right-angle routing: two elbows, offset per edge so parallel runs stay separable. */
-  private edgePath(e: AEdge, ei: number) {
-    const sa = this.ns[e.a], sb = this.ns[e.b], na = this.nodeById[e.a], nb = this.nodeById[e.b];
-    if (!sa || !sb || !na || !nb) return null;
-    const ra = this.nodeR(na) + 9, rb = this.nodeR(nb) + 11;
-    const dx = sb.x - sa.x, dy = sb.y - sa.y;
-    const jog = ((ei % 5) - 2) * 11;
-    if (Math.abs(dx) >= Math.abs(dy)) {
-      const sg = dx >= 0 ? 1 : -1;
-      const x0 = sa.x + sg * ra, x1 = sb.x - sg * rb;
-      const mid = Math.abs(x1 - x0) < 26 ? x0 : (x0 + x1) / 2 + jog;
-      return [{ x: x0, y: sa.y }, { x: mid, y: sa.y }, { x: mid, y: sb.y }, { x: x1, y: sb.y }];
+  /** The id of a drawn line: "e:" + from + ">" + to + ">" + method. */
+  static lineId(e: AEdge): string {
+    return `e:${e.a}>${e.b}>${e.method}`;
+  }
+
+  lineById(id: string | null): AEdge | null {
+    if (!id) return null;
+    const i = this.lineIndex[id];
+    return i == null ? null : (this.lines[i] ?? null);
+  }
+
+  /** Group members, for describing a line between collapsed clusters. */
+  get members(): Record<string, string[]> {
+    return this.memberOf;
+  }
+
+  private labelHalfWidth(nd: ANode): number {
+    return nd.name.length * 3.2 + 4;
+  }
+
+  /** Route every line around the boxes; recomputed only when something has moved. */
+  private ensureRoutes() {
+    // a quick path while something moves; the careful one once the board is still
+    const settling = this.state.lens === "flow" && (this.alpha ?? 0) >= 0.004;
+    const full = !this.dragging && !settling;
+    const boxes: Record<string, Box> = {};
+    let key = `${this.state.lens}|${this.state.mode}|${this.risky() ? 1 : 0}|${this.lines.length}|`;
+    for (const n of this.nodes) {
+      const s = this.ns[n.id];
+      if (!s) continue;
+      const r = this.nodeR(n);
+      boxes[n.id] = { id: n.id, x: s.x, y: s.y, r, hw: this.labelHalfWidth(n) };
+      key += `${Math.round(s.x)},${Math.round(s.y)},${Math.round(r)};`;
     }
-    const sg = dy >= 0 ? 1 : -1;
-    const y0 = sa.y + sg * ra, y1 = sb.y - sg * rb;
-    const mid = Math.abs(y1 - y0) < 26 ? y0 : (y0 + y1) / 2 + jog;
-    return [{ x: sa.x, y: y0 }, { x: sa.x, y: mid }, { x: sb.x, y: mid }, { x: sb.x, y: y1 }];
+    if (key === this.routeKey && (this.routedFull || !full)) return;
+    this.routes = routeLines(boxes, this.lines, full);
+    this.routeKey = key;
+    this.routedFull = full;
+  }
+
+  /** The path of every drawn line (world units), as last routed. For tests and hit-testing. */
+  linePaths(): (Pt[] | null)[] {
+    this.ensureRoutes();
+    return this.routes;
+  }
+
+  /** The line under a point on the board (world units), if any. */
+  lineAt(p: Pt, tolerance: number): string | null {
+    this.ensureRoutes();
+    let best: string | null = null, bd = tolerance;
+    this.routes.forEach((pts, i) => {
+      if (!pts) return;
+      const d = distToPath(p, pts);
+      if (d < bd) { bd = d; best = AtlasEngine.lineId(this.lines[i]!); }
+    });
+    return best;
   }
 
   private draw() {
@@ -416,8 +484,7 @@ export class AtlasEngine {
     if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) {
       cv.width = Math.round(w * dpr);
       cv.height = Math.round(h * dpr);
-      if (this.state.selected && this.ns[this.state.selected]) this.centerOn(this.state.selected);
-      else this.fitToNodes();
+      if (!this.userMoved) this.fitToNodes();
     }
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, w, h);
@@ -428,7 +495,12 @@ export class AtlasEngine {
     const ns = this.ns, focus = this.focusSets(), match = this.matchSet();
     const risky = this.risky();
     const M = this.model;
+    const lineEnds = (() => {
+      const e = this.lineById(this.state.hoverLine ?? (this.state.selected?.startsWith("e:") ? this.state.selected : null));
+      return e ? new Set([e.a, e.b]) : null;
+    })();
     const inFocus = (id: string) => {
+      if (lineEnds) return lineEnds.has(id) ? 1 : 0.25;
       if (match && !match[id] && !(focus && focus.id === id)) return 0.12;
       if (!focus) return 1;
       if (focus.id === id) return 1;
@@ -492,35 +564,54 @@ export class AtlasEngine {
     }
     ctx.lineJoin = "miter";
     ctx.lineCap = "butt";
-    this.edges.forEach((e, ei) => {
-      const pts = this.edgePath(e, ei);
-      if (!pts) return;
+    this.ensureRoutes();
+    const selLine = this.state.selected?.startsWith("e:") ? this.state.selected : null;
+    const hotLine = this.state.hoverLine ?? selLine;
+    // alert lines last, so they sit on top
+    const order = this.lines.map((_, i) => i).sort((i, j) => +M.method(this.lines[i]!.method).alert - +M.method(this.lines[j]!.method).alert || i - j);
+    for (const ei of order) {
+      const e = this.lines[ei]!;
+      const pts = this.routes[ei];
+      if (!pts || pts.length < 2) continue;
       const m = M.method(e.method);
-      const o = Math.min(inFocus(e.a), inFocus(e.b));
-      const dirOK = !focus || focus.id === e.a || focus.id === e.b || (focus.up[e.a] && focus.up[e.b]) || (focus.down[e.a] && focus.down[e.b]);
-      const alpha = o < 0.3 ? 0.06 : dirOK ? 0.9 : 0.16;
+      const id = AtlasEngine.lineId(e);
+      const hot = hotLine === id;
+      let alpha: number;
+      if (hotLine) alpha = hot ? 1 : 0.12;
+      else {
+        const o = Math.min(inFocus(e.a), inFocus(e.b));
+        const dirOK = !focus || focus.id === e.a || focus.id === e.b || (focus.up[e.a] && focus.up[e.b]) || (focus.down[e.a] && focus.down[e.b]);
+        alpha = o < 0.3 ? 0.06 : dirOK ? 0.9 : 0.16;
+      }
+      const lw = Math.max(1.2, Math.min(4, 0.9 + e.w * 0.35) * Math.min(1.5, z)) * (hot ? 1.6 : 1);
+      const ah = Math.max(6, 9 * Math.min(1.4, z)) * (hot ? 1.2 : 1);
+      // stop the line just short of the arrow tip, so the dashes never poke through the head
+      const p1 = pts[pts.length - 2]!, p2 = pts[pts.length - 1]!;
+      const ang = Math.atan2(p2.y - p1.y, p2.x - p1.x);
+      const tipX = X(p2.x), tipY = Y(p2.y);
 
       ctx.beginPath();
       ctx.moveTo(X(pts[0]!.x), Y(pts[0]!.y));
-      for (let i = 1; i < pts.length; i++) ctx.lineTo(X(pts[i]!.x), Y(pts[i]!.y));
-      ctx.lineWidth = Math.max(0.9, Math.min(4, 0.7 + e.w * 0.4) * Math.min(1.5, z));
+      for (let i = 1; i < pts.length - 1; i++) ctx.lineTo(X(pts[i]!.x), Y(pts[i]!.y));
+      ctx.lineTo(tipX - Math.cos(ang) * ah * 0.7, tipY - Math.sin(ang) * ah * 0.7);
+      ctx.lineWidth = lw;
       ctx.strokeStyle = m.color;
-      ctx.globalAlpha = alpha * 0.6;
+      ctx.globalAlpha = alpha * (m.alert ? 0.95 : 0.75);
       ctx.setLineDash(m.dash ? m.dash.map((d) => d * Math.min(1.6, z)) : []);
       ctx.stroke();
       ctx.setLineDash([]);
 
-      // arrowhead on the last segment
-      const p1 = pts[pts.length - 2]!, p2 = pts[pts.length - 1]!;
-      const ang = Math.atan2(p2.y - p1.y, p2.x - p1.x);
-      const ah = Math.max(4.5, 7 * Math.min(1.4, z));
+      // a solid arrowhead where it arrives, a small dot where it leaves
       ctx.beginPath();
-      ctx.moveTo(X(p2.x), Y(p2.y));
-      ctx.lineTo(X(p2.x) - Math.cos(ang - 0.42) * ah, Y(p2.y) - Math.sin(ang - 0.42) * ah);
-      ctx.lineTo(X(p2.x) - Math.cos(ang + 0.42) * ah, Y(p2.y) - Math.sin(ang + 0.42) * ah);
+      ctx.moveTo(tipX, tipY);
+      ctx.lineTo(tipX - Math.cos(ang - 0.4) * ah, tipY - Math.sin(ang - 0.4) * ah);
+      ctx.lineTo(tipX - Math.cos(ang + 0.4) * ah, tipY - Math.sin(ang + 0.4) * ah);
       ctx.closePath();
       ctx.fillStyle = m.color;
-      ctx.globalAlpha = alpha * 0.85;
+      ctx.globalAlpha = alpha;
+      ctx.fill();
+      ctx.beginPath();
+      ctx.arc(X(pts[0]!.x), Y(pts[0]!.y), Math.max(2, 2.6 * Math.min(1.4, z)), 0, Math.PI * 2);
       ctx.fill();
       ctx.globalAlpha = 1;
 
@@ -558,7 +649,7 @@ export class AtlasEngine {
       }
 
       // particles: speed is transfer speed
-      if (!motion || alpha < 0.3) return;
+      if (!motion || alpha < 0.3) continue;
       const segs: { a: { x: number; y: number }; b: { x: number; y: number }; len: number; at: number }[] = [];
       let total = 0;
       for (let i = 1; i < pts.length; i++) {
@@ -566,7 +657,7 @@ export class AtlasEngine {
         segs.push({ a: pts[i - 1]!, b: pts[i]!, len, at: total });
         total += len;
       }
-      if (!total) return;
+      if (!total) continue;
       const n = Math.min(4, Math.max(1, Math.round(e.w / 2)));
       for (let k = 0; k < n; k++) {
         const u = ((this.t * m.speed * 0.28 + k / n) % 1) * total;
@@ -580,7 +671,7 @@ export class AtlasEngine {
         ctx.fill();
         ctx.globalAlpha = 1;
       }
-    });
+    }
 
     // nodes
     for (const nd of this.nodes) {
@@ -608,7 +699,7 @@ export class AtlasEngine {
         const col = risky ? riskColor(nd.r01) : "#416180";
         ctx.beginPath();
         ctx.rect(Math.round(px - r) + 0.5, Math.round(py - r) + 0.5, Math.round(r * 2), Math.round(r * 2));
-        ctx.fillStyle = sel ? col : risky ? (nd.r01 > 0.62 ? "rgba(180,85,47,0.16)" : "rgba(89,128,166,0.1)") : "rgba(242,242,243,0.92)";
+        ctx.fillStyle = sel ? col : risky ? (nd.r01 > 0.62 ? "rgba(196,61,23,0.14)" : "rgba(89,128,166,0.1)") : "rgba(242,242,243,0.92)";
         ctx.fill();
         ctx.strokeStyle = col;
         ctx.lineWidth = sel || hov ? 2.2 : 1.3;
@@ -630,7 +721,7 @@ export class AtlasEngine {
         if (nd.verbal && !risky) {
           ctx.beginPath();
           ctx.arc(px + r, py - r, 3.2, 0, Math.PI * 2);
-          ctx.fillStyle = "#b4552f";
+          ctx.fillStyle = LINE.alert;
           ctx.fill();
         }
         label(nd.system);
@@ -662,20 +753,41 @@ export class AtlasEngine {
       const px = n.tx ?? s.x, py = n.ty ?? s.y;
       x0 = Math.min(x0, px); y0 = Math.min(y0, py); x1 = Math.max(x1, px); y1 = Math.max(y1, py);
     }
+    // keep clear of the caption at the top and the key along the bottom
+    const top = this.insets.top, ah = Math.max(80, h - this.insets.top - this.insets.bottom);
     const pad = 96, bw = x1 - x0 + pad * 2, bh = y1 - y0 + pad * 2;
     const floor = this.nodes.length <= 12 ? 0.46 : 0.62;
-    const z = Math.max(floor, Math.min(1.45, Math.min(w / bw, h / bh)));
+    const z = Math.max(floor, Math.min(1.45, Math.min(w / bw, ah / bh)));
     this.cam.z = z;
     this.cam.x = bw * z <= w ? w / 2 - ((x0 + x1) / 2) * z : pad * z - x0 * z;
-    this.cam.y = bh * z <= h ? h / 2 - ((y0 + y1) / 2) * z : pad * z - y0 * z;
+    this.cam.y = bh * z <= ah ? top + ah / 2 - ((y0 + y1) / 2) * z : top + pad * z - y0 * z;
     this.autofitted = true;
   }
 
   private centerOn(id: string) {
-    const s = this.ns[id], cv = this.canvas;
-    if (!s || !cv || !cv.clientWidth) return;
-    this.cam.x = cv.clientWidth / 2 - s.x * this.cam.z;
-    this.cam.y = cv.clientHeight / 2 - s.y * this.cam.z;
+    const cv = this.canvas;
+    if (!cv || !cv.clientWidth) return;
+    let p: Pt | undefined = this.ns[id];
+    if (id.startsWith("e:")) {
+      const pts = this.routes[this.lineIndex[id] ?? -1];
+      if (pts?.length) p = pts[Math.floor(pts.length / 2)];
+    }
+    if (!p) return;
+    this.cam.x = cv.clientWidth / 2 - p.x * this.cam.z;
+    this.cam.y = cv.clientHeight / 2 - p.y * this.cam.z;
+  }
+
+  /** Bring the selected container, field or line to the middle of the board ("Center on this"). */
+  centerOnSelected() {
+    if (!this.state.selected) return;
+    this.centerOn(this.state.selected);
+    this.userMoved = true;
+    this.frame(0);
+  }
+
+  /** Where the camera is (for tests: clicking must not move the map). */
+  camera() {
+    return { ...this.cam };
   }
 
   /** A picture of the board as it is now (no hover highlight), for printing. Null if nothing is drawn. */
@@ -781,8 +893,8 @@ export class AtlasEngine {
     });
     on(window, "mouseup", (ev) => {
       if (drag && drag.moved < 5 && ev.target === cv) {
-        const n = pick(toWorld(ev));
-        this.setState({ selected: n ? n.id : null });
+        const p = toWorld(ev), n = pick(p);
+        this.setState({ selected: n ? n.id : this.lineAt(p, 7 / this.cam.z), hoverLine: null });
       }
       if (drag?.node && drag.moved >= 5) {
         const s = this.ns[drag.node.id];
@@ -809,11 +921,18 @@ export class AtlasEngine {
         this.frame(0);
         return;
       }
-      const n = pick(toWorld(ev));
-      cv.style.cursor = n ? "move" : "";
-      if ((n?.id ?? null) !== this.state.hover) this.setState({ hover: n?.id ?? null });
+      const p = toWorld(ev), n = pick(p);
+      const line = n ? null : this.lineAt(p, 7 / this.cam.z);
+      const rc = cv.getBoundingClientRect();
+      this.pointer = { x: ev.clientX - rc.left, y: ev.clientY - rc.top };
+      cv.style.cursor = n ? "move" : line ? "pointer" : "";
+      if ((n?.id ?? null) !== this.state.hover || line !== this.state.hoverLine) this.setState({ hover: n?.id ?? null, hoverLine: line });
+      else if (line) this.onChange();
     });
-    on(cv, "mouseleave", () => { if (this.state.hover) this.setState({ hover: null }); });
+    on(cv, "mouseleave", () => {
+      this.pointer = null;
+      if (this.state.hover || this.state.hoverLine) this.setState({ hover: null, hoverLine: null });
+    });
     on(cv, "wheel", (ev) => {
       ev.preventDefault();
       const rc = cv.getBoundingClientRect();
@@ -830,8 +949,7 @@ export class AtlasEngine {
     if (typeof ResizeObserver !== "undefined") {
       this.ro = new ResizeObserver(() => {
         if (!cv.clientWidth) return;
-        if (this.state.selected) this.centerOn(this.state.selected);
-        else if (!this.userMoved) this.fitToNodes();
+        if (!this.userMoved) this.fitToNodes();
         this.frame(0);
       });
       this.ro.observe(cv);

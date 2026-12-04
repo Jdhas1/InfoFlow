@@ -32,7 +32,7 @@ describe("Map view", () => {
 
   it("shows the details of the container most at risk", () => {
     const atlas = openMap();
-    fireEvent.click(within(atlas).getAllByRole("button", { name: /rekeyed|verbal/ })[0]!);
+    fireEvent.click(within(atlas).getAllByRole("button", { name: /by hand|by voice|unrecorded/ })[0]!);
     expect(within(atlas).getByRole("button", { name: "Risk & bottlenecks" })).toHaveAttribute("aria-pressed", "true");
     const sel = screen.getByTestId("atlas-selection");
     expect(sel).toHaveTextContent("Router sheet");
@@ -100,5 +100,50 @@ describe("Print / Save as PDF", () => {
     fireEvent.click(screen.getByTestId("start-capturing"));
     fireEvent.click(screen.getByTestId("view-map"));
     expect(screen.queryByTestId("atlas-print")).toBeNull();
+  });
+});
+
+describe("a clearer map (stage 9)", () => {
+  it("says why a container is high risk, and each reason opens its line", () => {
+    const atlas = openMap();
+    fireEvent.click(within(atlas).getByRole("button", { name: /ERP sales order/ }));
+    const sel = screen.getByTestId("atlas-selection");
+    const reasons = within(sel).getByTestId("atlas-reasons");
+    expect(reasons).toHaveTextContent(/Why it’s marked/);
+    expect(reasons).toHaveTextContent("Quantity from Customer PO email");
+    expect(reasons).toHaveTextContent("never recorded");
+    fireEvent.click(within(reasons).getByRole("button", { name: /Quantity from Customer PO email/ }));
+    const line = screen.getByTestId("atlas-selection");
+    expect(line).toHaveTextContent("Customer PO email → ERP sales order");
+    expect(line).toHaveTextContent("Method not recorded");
+    expect(within(line).getByTestId("line-issue")).toHaveTextContent("never recorded");
+    expect(line).toHaveTextContent("by Customer Care Coordinator at Open job");
+    expect(within(line).getByRole("button", { name: "Center on this" })).toBeInTheDocument();
+  });
+
+  it("shows the key on the map, with risky ways of moving marked, and can fold it away", () => {
+    const atlas = openMap();
+    const key = within(atlas).getByTestId("atlas-key");
+    expect(key).toHaveTextContent("By hand (typed, pasted, written)");
+    expect(key).toHaveTextContent("Risky");
+    expect(key).toHaveTextContent("Needs attention: by voice, or never recorded");
+    fireEvent.click(within(key).getByRole("button", { name: "Hide" }));
+    expect(key).not.toHaveTextContent("Needs attention");
+    fireEvent.click(within(key).getByRole("button", { name: "Show" }));
+    expect(key).toHaveTextContent("Needs attention");
+  });
+
+  it("in the fields view, lists risky fields and opens a field's journey", () => {
+    const atlas = openMap();
+    expect(within(atlas).queryByRole("button", { name: "Information type" })).toBeNull();
+    fireEvent.click(within(atlas).getByRole("button", { name: "Information fields" }));
+    expect(atlas).toHaveTextContent("Fields most at risk");
+    const first = within(atlas).getAllByRole("button", { name: /by hand|by voice|unrecorded/ })[0]!;
+    fireEvent.click(first);
+    const sel = screen.getByTestId("atlas-selection");
+    expect(sel).toHaveTextContent("Information field");
+    fireEvent.click(within(sel).getByRole("button", { name: "Show its journey on the map" }));
+    expect(screen.getByTestId("atlas-status")).toHaveTextContent(/^Following .+ through the process$/);
+    expect(screen.getByTestId("atlas-caption")).toHaveTextContent(/Arranged by follow one field: /);
   });
 });

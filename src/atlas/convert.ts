@@ -55,6 +55,9 @@ export interface AtlasTransfer {
   from: string;
   to: string;
   method: string;
+  /** Optional (added Dec 2026): the name of who moved it, and the step id it happened at. */
+  by?: string | null;
+  step?: string | null;
 }
 
 export interface AtlasCheck {
@@ -112,7 +115,8 @@ export function atlasData(m: IfmMap): AtlasData {
   const transfers: AtlasTransfer[] = [];
   for (const a of m.actions) {
     if (!WRITES.has(a.verb) || !a.from.length || !a.to.length) continue;
-    for (const it of a.items) for (const f of a.from) for (const t of a.to) if (f !== t) transfers.push({ information: it.info, from: f, to: t, method: methodOf(a) });
+    const by = byId(m.performers, a.who)?.name ?? null;
+    for (const it of a.items) for (const f of a.from) for (const t of a.to) if (f !== t) transfers.push({ information: it.info, from: f, to: t, method: methodOf(a), by, step: a.stepId });
   }
 
   // Spoken information: from what they looked at (or from the speaker's own head) into the listener's head.
@@ -130,7 +134,8 @@ export function atlasData(m: IfmMap): AtlasData {
     const infos = a.items.map((i) => i.info);
     const to = head(a.toWho, a.stepId, infos);
     const from = a.from.length ? a.from : [head(a.who, a.stepId, [])];
-    for (const it of a.items) for (const f of from) if (f !== to) transfers.push({ information: it.info, from: f, to, method: "verbal" });
+    const by = byId(m.performers, a.who)?.name ?? null;
+    for (const it of a.items) for (const f of from) if (f !== to) transfers.push({ information: it.info, from: f, to, method: "verbal", by, step: a.stepId });
   }
 
   const containers: AtlasContainer[] = m.containers.map((c) => {

@@ -17,7 +17,7 @@ InfoMapper maps how information moves through a business process.
 2. **Start your own map** from a template or a blank page. Add the process steps you know.
 3. **Record actions** by typing a sentence in the box at the bottom, or by using the buttons. Check the **Gaps** tab on the right for things that are missing.
 4. **Say what's on each form or system** in the "What's on it" card.
-5. **Switch to Map.** Try "Risk & bottlenecks" and "Follow one field". Click a box to see what arrives there and what leaves. Try **Print / Save as PDF**.
+5. **Switch to Map.** The key along the bottom explains the lines. Point at a line to see what moves on it, and click it for the details. Try "Risk & bottlenecks": click a red box to see why it's marked risky. Try "Follow one field", and **Print / Save as PDF**.
 6. **Save to file**, then open that file again from the start page ("Import a file").
 
 ## Keeping your work safe
@@ -41,11 +41,11 @@ InfoMapper never sends your maps anywhere on its own. That's deliberate, because
 2. **One person per map at a time.** There's no sharing or syncing. If the same map is open in two tabs, InfoMapper asks which version to keep.
 3. **Use a current browser**: Chrome, Edge, Firefox or Safari.
 4. **"Read" actions don't draw a line on the map yet.** Only actions that move information between containers do.
-5. **Things you hear in passing** ("they just tell the shipper") are drawn as a dotted rust line into that person's head ("Shipper (in their head)").
+5. **Red dotted lines need attention**: something is passed on by word of mouth, or how it moves was never recorded. Things you hear in passing ("they just tell the shipper") are drawn into that person's head ("Shipper (in their head)").
 6. Printing covers the Map view only (not the capture screen).
 
 ## Sending feedback
 
 1. Use **Send feedback** at the bottom of any page. It opens the feedback form (https://forms.gle/xAHyZWhbo1qJR9y36) in a new tab.
-2. Please mention the **version number** shown at the bottom left (for example "Beta 0.8.0"), what you were doing, and what you expected.
+2. Please mention the **version number** shown at the bottom left (for example "Beta 0.9.0"), what you were doing, and what you expected.
 3. If something went wrong with a map, attach the saved file if you can share it.

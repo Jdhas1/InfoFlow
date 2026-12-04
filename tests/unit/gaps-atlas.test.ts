@@ -78,7 +78,7 @@ describe("Atlas conversion", () => {
     commitDraft(m, parseLine("Planner tells Run order"), { stepId: m.steps[0]!.id, session });
     const d = atlasData(m);
     const planner = byName(m.performers, "Planner")!;
-    expect(d.transfers).toEqual([{ information: m.information[0]!.id, from: headId(planner.id), to: UNKNOWN_HEAD, method: "verbal" }]);
+    expect(d.transfers).toEqual([{ information: m.information[0]!.id, from: headId(planner.id), to: UNKNOWN_HEAD, method: "verbal", by: "Planner", step: m.steps[0]!.id }]);
   });
 
   it("read-only actions draw no line; a copy with no method is 'unknown'", () => {
