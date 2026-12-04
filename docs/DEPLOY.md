@@ -13,7 +13,7 @@ The app is a static site: Cloudflare builds it from GitHub and serves the files.
 2. **Access** (the sign-in in front of the site):
    1. In the Pages project: Settings → General → **Preview access** → **Restrict previews**. This creates an Access application named after the project, covering the preview addresses (`*.infomapper.pages.dev`).
    2. Zero Trust → Access controls → Applications → open that application → Configure. Under the public hostname, delete the `*` in the Subdomain box and save. The application now covers the main address, `infomapper.pages.dev`.
-   3. In the same application, under **Access policies**, open the policy ("Cloudflare Pages Preview URLs"), set its Include rule to **Everyone**, and save. The action stays **Allow**.
+   3. In the same application, under **Access policies**, open the policy ("Cloudflare Pages Preview URLs"), set its Include rule to **Login Methods → One-time PIN** (the selector has no "Everyone" option), and save. The action stays **Allow**. Anyone who completes the emailed code gets in.
    4. Under **Authentication**, leave the identity providers on "Select all": that includes One-time PIN (an emailed code; testers need no account).
    5. Preview addresses are no longer covered once the `*` is removed. Before sharing a preview link, add a second application for `*.infomapper.pages.dev` the same way, or keep preview links to yourself.
 3. **Check**: open the site in a private window. You should see the Cloudflare sign-in, not the app.
