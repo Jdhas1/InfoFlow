@@ -11,7 +11,7 @@ export function AtlasPage() {
     window.addEventListener("storage", on);
     return () => window.removeEventListener("storage", on);
   }, []);
-  useEffect(() => { document.title = data ? `${data.name} · Atlas` : "Atlas"; }, [data]);
+  useEffect(() => { document.title = data ? `${data.name} · InfoMapper Atlas` : "InfoMapper Atlas"; }, [data]);
   return (
     <div className="atlas-page">
       {data ? <AtlasView data={data} /> : (

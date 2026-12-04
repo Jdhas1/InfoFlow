@@ -11,7 +11,7 @@ import { CHANNELS, MEDIA } from "../model/vocab";
 import type { GapTarget } from "../model/gaps";
 import { SidePanel, type Tab } from "./work/SidePanel";
 import { StepPanel } from "./work/StepPanel";
-import { AtlasView } from "../atlas/AtlasView";
+import { AtlasView, type AtlasHandle } from "../atlas/AtlasView";
 import { atlasData } from "../atlas/convert";
 import { openAtlasTab } from "../atlas/handoff";
 
@@ -35,7 +35,7 @@ function SaveBanners({ app }: { app: AppState }) {
       )}
       {app.nearlyFull && !app.saveError && (
         <div className="banner banner-warning" role="alert" data-testid="banner-nearly-full">
-          <span>This browser&rsquo;s storage for InfoFlow is nearly full. Save your maps to files, then delete the ones you no longer need from the Maps list.</span>
+          <span>This browser&rsquo;s storage for InfoMapper is nearly full. Save your maps to files, then delete the ones you no longer need from the Maps list.</span>
         </div>
       )}
       {app.remindToSave && !app.saveError && (
@@ -59,6 +59,7 @@ export function WorkScreen({ app }: { app: AppState }) {
   const [view, setView] = useState<"capture" | "map">("capture");
   const [renamed, setRenamed] = useState<{ from: string; to: string } | null>(null);
   const flashTimer = useRef<number | undefined>(undefined);
+  const atlasRef = useRef<AtlasHandle>(null);
   useEffect(() => () => window.clearTimeout(flashTimer.current), []);
   const steps = ordered(map);
   const noStepCount = map.actions.filter((a) => !a.stepId).length;
@@ -150,9 +151,12 @@ export function WorkScreen({ app }: { app: AppState }) {
         <div className="map-view">
           <div className="map-bar">
             <span>The Atlas, drawn from the actions recorded so far. Each container sits at the first step that touches it. Read-only actions don&rsquo;t draw a line yet.</span>
+            {atlas.containers.length > 0 && (
+              <button type="button" className="small-btn" onClick={() => atlasRef.current?.print()} data-testid="atlas-print">Print / Save as PDF</button>
+            )}
             <button type="button" className="small-btn accent" onClick={() => openAtlasTab(atlas)} data-testid="open-atlas-tab">Open in a new tab &#8599;</button>
           </div>
-          <AtlasView data={atlas} embedded />
+          <AtlasView data={atlas} embedded ref={atlasRef} />
         </div>
       ) : (
       <div className="work-body">

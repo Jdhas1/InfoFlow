@@ -69,6 +69,13 @@ button {
   border: 1px solid var(--color-accent-700);
   color: var(--color-accent-800);
 }
+.feedback-link {
+  color: var(--color-accent-700);
+  text-decoration: underline;
+}
+.footer-note {
+  margin-left: auto;
+}
 .feedback-placeholder em {
   color: var(--rust-ink);
   font-style: normal;
@@ -1994,4 +2001,84 @@ input::-webkit-calendar-picker-indicator {
   display: flex;
   gap: 10px;
   margin: 16px 0;
+}
+
+/* ---------- printing the Atlas ----------
+   On screen the print sheet is hidden; when printing, only the sheet shows. */
+.print-sheet {
+  display: none;
+}
+@media print {
+  @page {
+    size: landscape;
+    margin: 12mm;
+  }
+  html,
+  body {
+    background: #fff;
+  }
+  body > *:not(.print-sheet) {
+    display: none !important;
+  }
+  .print-sheet {
+    display: block;
+    color: #1d1f20;
+    font-size: 11pt;
+  }
+  .print-head h1 {
+    font-size: 22pt;
+    margin: 2mm 0;
+    text-transform: uppercase;
+  }
+  .print-kicker,
+  .print-meta {
+    font-size: 9pt;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: #5d5d60;
+  }
+  .print-picture {
+    margin-top: 4mm;
+    break-inside: avoid;
+  }
+  .print-picture img {
+    display: block;
+    max-width: 100%;
+    max-height: 150mm;
+    margin: 0 auto;
+    border: 1px solid #d4d4d7;
+  }
+  .print-key {
+    display: flex;
+    gap: 6mm;
+    flex-wrap: wrap;
+    justify-content: center;
+    margin-top: 2mm;
+    font-size: 9pt;
+  }
+  .print-key span {
+    display: inline-flex;
+    align-items: center;
+    gap: 2mm;
+  }
+  .print-picture + .print-text {
+    break-before: page;
+  }
+  .print-text .atlas-text {
+    overflow: visible;
+    max-width: none;
+    padding: 0;
+  }
+  .print-text .atlas-text-h,
+  .print-text .atlas-text-item h3,
+  .print-text .atlas-text-sub {
+    break-after: avoid;
+  }
+  .print-text li {
+    break-inside: avoid;
+  }
+  * {
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
 }

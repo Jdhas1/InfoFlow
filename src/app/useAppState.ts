@@ -58,7 +58,7 @@ export function useAppState(store: BrowserStore) {
     initial.problems.length
       ? { kind: "warning", text: "Something about the maps saved on this computer needs your attention.", details: initial.problems }
       : !initial.available
-        ? { kind: "warning", id: "storage", text: "This browser isn't letting InfoFlow save on this computer (this can happen in private windows). You can still work, but use Save to file to keep your work." }
+        ? { kind: "warning", id: "storage", text: "This browser isn't letting InfoMapper save on this computer (this can happen in private windows). You can still work, but use Save to file to keep your work." }
         : null,
   );
   const [importError, setImportError] = useState("");
@@ -160,7 +160,7 @@ export function useAppState(store: BrowserStore) {
           setMap({ ...m });
         }
         setLibrary(store.load().library);
-        setNotice({ kind: "warning", text: "The maps saved in this browser were cleared outside InfoFlow. The map you have open was saved again, but other maps may be gone. Use Save to file to keep copies." });
+        setNotice({ kind: "warning", text: "The maps saved in this browser were cleared outside InfoMapper. The map you have open was saved again, but other maps may be gone. Use Save to file to keep copies." });
         return;
       }
       const lib = store.load().library;

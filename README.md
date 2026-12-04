@@ -1,5 +1,7 @@
 # InfoFlow
 
+Testers see the working name **InfoMapper** (page titles, headings, messages). The repository, storage keys and the `.ifm.json` file format keep the InfoFlow name.
+
 InfoFlow is a browser tool for mapping how information moves through a business process. It answers questions like: who does what to which information, in which containers (spreadsheets, forms, systems, paper), and how it moves (typed by hand, pasted, automatic...).
 
 It has two parts:
@@ -7,7 +9,7 @@ It has two parts:
 1. **Map Intake** is the capture tool a consultant uses during interviews and floor walks.
 2. **Atlas** is the visual map drawn from what was captured. It highlights where information is re-keyed, copied, or at risk.
 
-> **Status:** beta 1 is being built in stages. See [`design/v3/HANDOFF.md`](design/v3/HANDOFF.md) for the brief. The approved design prototype in [`design/v3/`](design/v3/) is the spec.
+> **Status:** beta 1. Testers: see [`BETA-NOTES.md`](BETA-NOTES.md). The brief is [`design/v3/HANDOFF.md`](design/v3/HANDOFF.md), and the approved design prototype in [`design/v3/`](design/v3/) is the spec.
 
 ## Privacy by design
 
@@ -40,7 +42,9 @@ npm run build    # writes the finished static site to dist/
 npm run preview  # serves dist/ locally to try it
 ```
 
-`dist/` can be hosted on any static host. Beta 1 will be hosted on Cloudflare Pages behind Cloudflare Access, so only invited testers can open it. `public/_headers` sets Cloudflare response headers that keep the beta out of search engines.
+`dist/` can be hosted on any static host. Beta 1 is hosted on Cloudflare Pages behind Cloudflare Access, so only invited testers can open it: see [`docs/DEPLOY.md`](docs/DEPLOY.md). `public/_headers` sets the security headers (no outside connections, no search indexing).
+
+The "Send feedback" address lives in `src/config.ts`.
 
 ## Project layout
 

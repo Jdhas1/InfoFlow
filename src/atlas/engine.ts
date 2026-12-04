@@ -678,6 +678,23 @@ export class AtlasEngine {
     this.cam.y = cv.clientHeight / 2 - s.y * this.cam.z;
   }
 
+  /** A picture of the board as it is now (no hover highlight), for printing. Null if nothing is drawn. */
+  snapshot(): string | null {
+    const cv = this.canvas;
+    if (!cv || !cv.width || !this.nodes.length) return null;
+    const hover = this.state.hover;
+    this.state = { ...this.state, hover: null };
+    this.draw();
+    let url: string | null = null;
+    try {
+      url = cv.toDataURL("image/png");
+    } catch {
+      url = null;
+    }
+    this.state = { ...this.state, hover };
+    return url;
+  }
+
   resetView() {
     this.userMoved = false;
     this.fitToNodes();

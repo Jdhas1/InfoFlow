@@ -47,7 +47,7 @@ test("the Atlas map view, its details, and opening it in a new tab", async ({ pa
   const [tab] = await Promise.all([context.waitForEvent("page"), page.getByTestId("open-atlas-tab").click()]);
   await tab.waitForLoadState();
   await expect(tab.getByTestId("atlas-counts")).toHaveText("9 containers · 13 information items · 23 transfers");
-  await expect(tab.getByText("Dave's shop: Order to floor — Information Flow Atlas", { exact: false })).toBeVisible();
+  await expect(tab.getByText("Dave's shop: Order to floor — InfoMapper Atlas", { exact: false })).toBeVisible();
 
   // Back to capture.
   await page.getByTestId("view-capture").click();

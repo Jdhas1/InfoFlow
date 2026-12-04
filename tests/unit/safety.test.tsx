@@ -159,7 +159,7 @@ describe("storage problems", () => {
     rename("Keep me");
     s.clear();
     act(() => { window.dispatchEvent(new StorageEvent("storage", { key: null, newValue: null })); });
-    expect(screen.getByTestId("notice")).toHaveTextContent("were cleared outside InfoFlow");
+    expect(screen.getByTestId("notice")).toHaveTextContent("were cleared outside InfoMapper");
     expect(Object.values(saved(s))[0]!.map.title).toBe("Keep me");
   });
 });
