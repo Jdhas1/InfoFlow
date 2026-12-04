@@ -4,6 +4,12 @@ _InfoMapper is a working name for this beta._
 
 Thank you for trying InfoMapper. This page tells you what to try, what it can't do yet, and how to tell us what you think.
 
+## Opening InfoMapper
+
+1. Go to **https://infomapper.pages.dev** in Chrome, Edge, Firefox or Safari on a laptop or desktop.
+2. The first time, a Cloudflare page asks for your email. Type it, then type the code that Cloudflare emails you. There's no account or password.
+3. Signing in only opens the site. Your maps still stay in your own browser and in the files you save.
+
 ## What InfoMapper is
 
 InfoMapper maps how information moves through a business process.
