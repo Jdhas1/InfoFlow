@@ -13,6 +13,9 @@ could read the same shape from a `flow-map.json` file next to it (not shipped in
 >    `measure`, `update`, `verbal` and `unknown` (not the Atlas demo's `gen`, `recv`, `key`).
 > 4. **New:** "Tell verbally" actions now produce `verbal` transfers into a person's head (see
 >    "Spoken information" below). Before beta 1 they produced no line at all.
+> 5. **New (Dec 2026, stage 9):** each transfer may carry `by` (the name of who moved it) and
+>    `step` (the step id it happened at). The Atlas shows them when you click a line. Both are
+>    optional: older data without them still draws, and the line details just leave them out.
 >
 > All additions are optional for a reader: an Atlas that ignores them still works.
 
@@ -42,7 +45,7 @@ could read the same shape from a `flow-map.json` file next to it (not shipped in
   ],
 
   "transfers": [
-    { "information": "i5", "from": "c1", "to": "c2", "method": "typed" }
+    { "information": "i5", "from": "c1", "to": "c2", "method": "typed", "by": "Planner", "step": "s2" }
   ],
 
   "checks": [
@@ -117,7 +120,8 @@ between that pair, aggregated. Intake writes one transfer for every combination 
 information, its *from* containers and its *to* containers, for the verbs that write information
 (create, copy, decide, measure, calculate, update) and that have both a *from* and a *to*.
 Read-only actions (read, check) and whole-container actions (receive, send, file, print, archive,
-set up) do not draw lines.
+set up) do not draw lines. Optional `by` (a person's name) and `step` (a step id) say who moved it
+and when.
 
 **checks**: one row per Check action: its `step`, the `information` checked, the containers looked
 at (`against`), where the result was written (`resultTo`), who was told the result

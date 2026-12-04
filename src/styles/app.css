@@ -4,6 +4,11 @@
   --rust: #b4552f;
   --rust-ink: #8f3f20;
   --rust-tint: #fbeee8;
+  /* Atlas: the one "needs attention" color for lines and risky boxes, and the hand-made blue */
+  --alert: #c43d17;
+  --alert-ink: #a3330f;
+  --alert-tint: #fbe9e3;
+  --manual: #2f6aa6;
   --line: var(--color-neutral-300);
   --line-strong: #b9b9bc;
 }
@@ -1755,15 +1760,15 @@ input::-webkit-calendar-picker-indicator {
   border-color: var(--color-accent-400);
 }
 .atlas-shape.rust {
-  border-color: var(--rust);
-  background: rgba(180, 85, 47, 0.16);
+  border-color: var(--alert);
+  background: rgba(196, 61, 23, 0.14);
 }
 .atlas-shape.dot {
   width: 9px;
   height: 9px;
   border: 0;
   border-radius: 50%;
-  background: var(--rust);
+  background: var(--alert);
 }
 .atlas-owners {
   display: flex;
@@ -1805,8 +1810,117 @@ input::-webkit-calendar-picker-indicator {
   pointer-events: none;
 }
 .atlas-hint {
+  right: 14px;
+  top: 30px;
+  text-align: right;
+  text-transform: none;
+  letter-spacing: 0;
+}
+.atlas-caption {
+  position: absolute;
   left: 14px;
-  bottom: 12px;
+  top: 12px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--color-neutral-800);
+  pointer-events: none;
+}
+
+/* The key: a fixed strip along the bottom of the board, like a printed map's legend */
+.atlas-key {
+  position: absolute;
+  left: 12px;
+  right: 12px;
+  bottom: 10px;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 6px 12px;
+  padding: 6px 10px;
+  background: rgba(250, 250, 250, 0.96);
+  border: 1px solid var(--color-neutral-400, #b9b9bd);
+  box-shadow: 0 1px 4px rgba(29, 31, 32, 0.08);
+  font-size: 12px;
+  color: var(--color-neutral-800);
+}
+.atlas-key.is-folded {
+  right: auto;
+}
+.atlas-key.is-printed {
+  position: static;
+  box-shadow: none;
+  margin-top: 6px;
+}
+.atlas-key-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: none;
+}
+.atlas-key-fold {
+  font-size: 12px;
+  min-height: 0;
+  padding: 1px 6px;
+}
+.atlas-key-body {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 16px;
+  flex: 1;
+  min-width: 0;
+}
+.atlas-key-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+.atlas-key-line {
+  flex: none;
+}
+.atlas-key-flag {
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--alert-ink);
+  white-space: nowrap;
+}
+.atlas-key-note {
+  font-size: 11px;
+  color: var(--color-neutral-700);
+  white-space: nowrap;
+}
+
+/* Pointing at a line */
+.atlas-tip {
+  position: absolute;
+  z-index: 3;
+  max-width: 300px;
+  padding: 8px 10px;
+  background: #fff;
+  border: 1px solid var(--color-neutral-400, #b9b9bd);
+  box-shadow: 0 2px 8px rgba(29, 31, 32, 0.12);
+  font-size: 12px;
+  line-height: 1.45;
+  pointer-events: none;
+}
+.atlas-tip-route {
+  font-family: var(--font-heading);
+  font-weight: 600;
+  font-size: 15px;
+  color: var(--color-neutral-900, #1d1f20);
+}
+.atlas-tip-fields {
+  color: var(--color-neutral-800);
+}
+.atlas-tip-more {
+  margin-top: 2px;
+  font-size: 11px;
+  color: var(--color-neutral-700);
 }
 .atlas-status {
   right: 14px;
@@ -1853,6 +1967,66 @@ input::-webkit-calendar-picker-indicator {
   font-size: 12px;
   min-height: 0;
   padding: 2px 6px;
+}
+.atlas-sel-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+}
+.atlas-small-btn {
+  font-size: 12px;
+  min-height: 0;
+  padding: 4px 9px;
+}
+.atlas-issue {
+  margin-top: 6px;
+  padding: 6px 9px;
+  font-size: 13px;
+  line-height: 1.4;
+  border-left: 3px solid var(--manual);
+  color: var(--manual);
+  background: #edf3f9;
+}
+.atlas-issue.is-alert {
+  border-left-color: var(--alert);
+  color: var(--alert-ink);
+  background: var(--alert-tint);
+}
+.atlas-reasons {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.atlas-reason {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 7px 9px;
+  text-align: left;
+  font: inherit;
+  font-size: 13px;
+  line-height: 1.4;
+  color: var(--color-neutral-800);
+  background: var(--color-neutral-100, #f7f7f8);
+  border: 1px solid var(--color-divider);
+}
+.atlas-reason.is-link {
+  cursor: pointer;
+}
+.atlas-reason.is-link:hover,
+.atlas-reason.is-link:focus-visible {
+  border-color: var(--color-accent);
+}
+.atlas-reason-issue {
+  font-size: 12px;
+}
+.atlas-reason-none,
+.atlas-reason-note {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--color-neutral-700);
 }
 .atlas-sel-body {
   padding: 14px 16px;
