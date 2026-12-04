@@ -98,7 +98,7 @@ export function AtlasView({ data, embedded = false, ref }: { data: AtlasData; em
     <div className="atlas" data-testid="atlas">
       <header className="atlas-header">
         <div className="atlas-brand">
-          <div className="atlas-name">{embedded ? "Information Flow Atlas" : <>{model.name} &mdash; Information Flow Atlas</>}</div>
+          <div className="atlas-name">{embedded ? "InfoMapper Atlas" : <>{model.name} &mdash; InfoMapper Atlas</>}</div>
           <div className="atlas-counts" data-testid="atlas-counts">
             {model.containers.length} containers &middot; {model.infos.length} information items &middot; {model.flows.length} transfers
           </div>
@@ -269,7 +269,7 @@ function AtlasPrintSheet({ model, img, engine }: { model: AtlasModel; img: strin
   return (
     <div className="print-sheet" data-testid="print-sheet">
       <header className="print-head">
-        <div className="print-kicker">Information Flow Atlas &middot; printed {when}</div>
+        <div className="print-kicker">InfoMapper Atlas &middot; printed {when}</div>
         <h1>{model.name}</h1>
         <div className="print-meta">
           {model.containers.length} containers &middot; {model.infos.length} information items &middot; {model.flows.length} transfers

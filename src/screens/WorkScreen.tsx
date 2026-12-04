@@ -35,7 +35,7 @@ function SaveBanners({ app }: { app: AppState }) {
       )}
       {app.nearlyFull && !app.saveError && (
         <div className="banner banner-warning" role="alert" data-testid="banner-nearly-full">
-          <span>This browser&rsquo;s storage for InfoFlow is nearly full. Save your maps to files, then delete the ones you no longer need from the Maps list.</span>
+          <span>This browser&rsquo;s storage for InfoMapper is nearly full. Save your maps to files, then delete the ones you no longer need from the Maps list.</span>
         </div>
       )}
       {app.remindToSave && !app.saveError && (

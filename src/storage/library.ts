@@ -51,8 +51,8 @@ export interface LoadResult {
 }
 
 const MESSAGES: Record<StoreProblem, string> = {
-  blocked: "This browser isn't letting InfoFlow save on this computer (this can happen in private windows). Use Save to file to keep your work.",
-  full: "This computer's browser storage for InfoFlow is full, so your latest changes aren't saved here. Use Save to file now, then delete old maps you don't need.",
+  blocked: "This browser isn't letting InfoMapper save on this computer (this can happen in private windows). Use Save to file to keep your work.",
+  full: "This computer's browser storage for InfoMapper is full, so your latest changes aren't saved here. Use Save to file now, then delete old maps you don't need.",
   unknown: "Couldn't save on this computer. Use Save to file to keep your work.",
 };
 

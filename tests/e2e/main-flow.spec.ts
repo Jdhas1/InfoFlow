@@ -93,7 +93,7 @@ test("when the browser won't store anything, the work screen says so and offers 
     };
   });
   await page.goto("/");
-  await expect(page.getByTestId("notice")).toContainText("isn't letting InfoFlow save");
+  await expect(page.getByTestId("notice")).toContainText("isn't letting InfoMapper save");
   await page.getByTestId("open-sample").click();
   await page.getByTestId("work-title").fill("Unsaved");
   await page.getByTestId("work-title").press("Enter");

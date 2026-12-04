@@ -66,9 +66,9 @@ describe("saved files: upgrading older versions", () => {
 describe("saved files: plain-language errors", () => {
   const cases: [string, string, RegExp][] = [
     ["not JSON", "hello", /can't be read as JSON/],
-    ["a list, not a map", "[]", /isn't an InfoFlow map/],
+    ["a list, not a map", "[]", /isn't an InfoMapper map/],
     ["older intake model", JSON.stringify({ steps: [] }), /has no performers.*older intake model/],
-    ["newer version", JSON.stringify({ ...JSON.parse(serializeMap(sampleMap())), schemaVersion: "5.1.0" }), /newer version of InfoFlow/],
+    ["newer version", JSON.stringify({ ...JSON.parse(serializeMap(sampleMap())), schemaVersion: "5.1.0" }), /newer version of InfoMapper/],
     ["unknown version", JSON.stringify({ ...JSON.parse(serializeMap(sampleMap())), schemaVersion: "2.0" }), /can't open/],
   ];
   for (const [name, text, msg] of cases) it(name, () => {

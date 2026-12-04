@@ -1,5 +1,7 @@
 # InfoFlow
 
+Testers see the working name **InfoMapper** (page titles, headings, messages). The repository, storage keys and the `.ifm.json` file format keep the InfoFlow name.
+
 InfoFlow is a browser tool for mapping how information moves through a business process. It answers questions like: who does what to which information, in which containers (spreadsheets, forms, systems, paper), and how it moves (typed by hand, pasted, automatic...).
 
 It has two parts:

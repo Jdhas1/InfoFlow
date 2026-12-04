@@ -94,17 +94,17 @@ function describeIssue(issue: z.core.$ZodIssue): string {
  * Broken links between items (e.g. an action pointing at a deleted step) are repaired and reported as warnings.
  */
 export function readMap(raw: unknown): ReadResult {
-  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return { ok: false, error: "That file isn't an InfoFlow map." };
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return { ok: false, error: "That file isn't an InfoMapper map." };
   const r = raw as Record<string, unknown>;
 
   const version = typeof r.schemaVersion === "string" ? r.schemaVersion : null;
   if (version && version !== SCHEMA_VERSION && !KNOWN_OLD_VERSIONS.includes(version)) {
     const major = Number.parseInt(version, 10);
-    if (Number.isFinite(major) && major > 4) return { ok: false, error: `That map was saved by a newer version of InfoFlow (format ${version}). Please use the latest version to open it.` };
+    if (Number.isFinite(major) && major > 4) return { ok: false, error: `That map was saved by a newer version of InfoMapper (format ${version}). Please use the latest version to open it.` };
     return { ok: false, error: `That file uses map format ${version}, which this version can't open.` };
   }
   for (const k of ["steps", "performers", "containers", "information", "actions"]) {
-    if (!Array.isArray(r[k])) return { ok: false, error: `That file has no ${k}. It may be from the older intake model, or not an InfoFlow map.` };
+    if (!Array.isArray(r[k])) return { ok: false, error: `That file has no ${k}. It may be from the older intake model, or not an InfoMapper map.` };
   }
 
   const parsed = MapSchema.safeParse(r);
@@ -197,7 +197,7 @@ export function readMapText(textContent: string): ReadResult {
   try {
     raw = JSON.parse(textContent);
   } catch {
-    return { ok: false, error: "That file isn't an InfoFlow map (it can't be read as JSON)." };
+    return { ok: false, error: "That file isn't an InfoMapper map (it can't be read as JSON)." };
   }
   return readMap(raw);
 }

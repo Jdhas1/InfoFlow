@@ -4,6 +4,6 @@
 
 /**
  * Where "Send feedback" goes: the beta feedback Google Form.
- * Leave it empty until the form exists; the footer then says the link is on its way.
+ * If this is ever emptied, the footer says the link is on its way instead.
  */
-export const FEEDBACK_URL = "";
+export const FEEDBACK_URL = "https://forms.gle/xAHyZWhbo1qJR9y36";
