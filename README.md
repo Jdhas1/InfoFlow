@@ -9,7 +9,7 @@ It has two parts:
 1. **Map Intake** is the capture tool a consultant uses during interviews and floor walks.
 2. **Atlas** is the visual map drawn from what was captured. It highlights where information is re-keyed, copied, or at risk.
 
-> **Status:** beta 1. Testers: see [`BETA-NOTES.md`](BETA-NOTES.md). The brief is [`design/v3/HANDOFF.md`](design/v3/HANDOFF.md), and the approved design prototype in [`design/v3/`](design/v3/) is the spec.
+> **Status:** beta 1. Testers: see [`BETA-NOTES.md`](BETA-NOTES.md) (plain-text copy for email: [`BETA-NOTES.txt`](BETA-NOTES.txt)). The brief is [`design/v3/HANDOFF.md`](design/v3/HANDOFF.md), and the approved design prototype in [`design/v3/`](design/v3/) is the spec.
 
 ## Privacy by design
 
