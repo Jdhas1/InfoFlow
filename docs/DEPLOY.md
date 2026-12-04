@@ -4,11 +4,12 @@ The app is a static site: Cloudflare builds it from GitHub and serves the files.
 
 ## One-time setup
 
-1. **Pages project** (Cloudflare dashboard → Workers & Pages → Create → Pages → Connect to Git):
+1. **Pages project** (Cloudflare dashboard → Workers & Pages → Create application → the Pages link at the bottom → Import an existing Git repository → GitHub → InfoFlow → Begin setup). Cloudflare now leads with Workers; look for the Pages option rather than "build an app":
    1. Repository: `Jdhas1/InfoFlow`. Production branch: `main`.
    2. Framework preset: None. Build command: `npm run build`. Build output directory: `dist`.
-   3. Environment variable: `NODE_VERSION` = `22`.
-   4. Every merge to `main` publishes the site. Each pull request gets its own preview address.
+   3. Project name: `infomapper` (sets the address `infomapper.pages.dev`).
+   4. Environment variable: `NODE_VERSION` = `22` (`.nvmrc` says the same).
+   5. Every merge to `main` publishes the site. Each pull request gets its own preview address.
 2. **Access** (Cloudflare dashboard → Zero Trust → Access → Applications → Add → Self-hosted):
    1. Add both addresses: the site (`<project>.pages.dev`) and its previews (`*.<project>.pages.dev`).
    2. Policy: Allow, with the testers' email addresses (or their company's email domain).
